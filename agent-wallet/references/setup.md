@@ -61,11 +61,11 @@ The agent-keys documentation lists the owner devices that have been tested (`doc
   "salt": "0x0",
   "policy": {
     "allow": [
-      { "target": "0xD2Adc331B867435b82Ceba1D4f7f715eeF9FdbC1", "selector": "0xd09de08a" }
+      { "target": "0x29da894F3E456CAC92b3EC76710524E74411E99f", "selector": "0xd09de08a" }
     ],
     "maxValuePerOp": "0",
     "budget": "3000000000000000",
-    "validUntil": 1795046400
+    "validUntil": 1798675200
   }
 }
 ```

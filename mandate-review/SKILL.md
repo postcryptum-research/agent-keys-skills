@@ -62,6 +62,21 @@ in the mandate. Delete the copy afterwards, and report it as a spot check, not a
 | `tokens` entry | "at most N per operation and M in total of `<symbol>`", in the token's units (`cast call <token> "decimals()(uint8)"`; USDC has 6) |
 | `payees` | `"anyone"`: the agent chooses who is paid. A list: only those addresses |
 | `"x402": true` | the agent may also pay web APIs in this token, from the same budget |
+| `period` | "the budgets renew every N" (seconds; `86400` is a day, from 00:00 UTC). Each budget is then per period, and across a renewal up to twice a budget can go in a short time |
+| `venues` entry | a place where the agent may trade or call past the allow-list. Say it by its `kind`, below |
+
+A venue is read by its `kind`. `permission show` prints one `venue` line for each, with its decoder; the terms
+are in the file:
+
+| `kind` | Say it as |
+|---|---|
+| `cowswap`, `1inch` | "may sign orders that sell `<sellToken>` for `<buyToken>`, never for less than `minBuy` per `perSell`, each living at most `maxLife` seconds". The order is filled later by others; what is bought comes to the account |
+| `uniswap` | "may swap `<sellToken>` for `<buyToken>` at once, never below that price" |
+| `rules` | "may call these functions at `<contract>`": for each function, each argument in order: `"account"` (must be this account), `{"is": v}` (must equal `v`), `{"atMost": v}`, `{"charged": token}` (an amount, counted against that token's limit), `"any"` (the agent picks it) |
+
+What a venue sells or charges is counted against the same token limits as transfers. With a venue goes an
+allowance: the owner's install lets the venue's own contract pull the sold token, up to one budget. Read it
+(`cast call <token> "allowance(address,address)(uint256)" <account> <spender>`).
 
 Selectors you will meet:
 
@@ -87,6 +102,11 @@ leave before the owner revokes it? Work it out and state it as one sentence with
   the account pays for itself, and fees go to whoever delivers the operation. So count the whole ETH budget
   left as able to leave, even when no ETH transfer is allowed.
 - Each token: its budget left, or the balance if smaller, to anyone or to the listed payees.
+- Each venue: the same token budget, sold at the lowest price the mandate allows. A trade does not send the
+  token away, it exchanges it at the worst listed price: say what would come back at that price, and that the
+  difference to a fair price is the loss. For `rules`, read every `"any"` argument as the agent's choice.
+- With a `period`: the budgets come back at each renewal, so the worst case is per period, every period, until
+  the owner revokes. Say it as "N per day", not as a total.
 - How fast: a cap per operation limits one operation, not their number. Nothing in the mandate limits how many
   operations follow each other, so count the whole remaining budget as leaving within minutes.
 - What a revocation does not undo: an allowance the agent granted with `approve` stays valid in the token
@@ -105,6 +125,13 @@ reader who is not a developer keep to the few that matter.
   Ask whose address it is if the file does not say.
 - **A token with `"payees": "anyone"`.** The limit bounds the amount, and the agent picks the recipient. x402
   needs this; a mandate that only pays known parties should list them.
+- **A venue's lowest price far from the market.** `minBuy` per `perSell` is the floor the owner accepted. If
+  it is far under today's price, the agent may sell the whole budget at that floor. Compare it with a price
+  you can read, and say the gap.
+- **`"any"` on an argument that names who receives.** In a `rules` venue the arguments that say where value
+  goes (`receiver`, `to`, `onBehalfOf`, `recipient`, `owner`) should be `"account"`. An `"any"` there lets the
+  agent name another address. An `"any"` on an amount that only brings value back (a withdrawal to the
+  account) is usual.
 - **`approve` or `increaseAllowance` in `allow`.** The agent can give an address a standing right to pull the
   token: any address when `payees` is `"anyone"`, only the listed ones otherwise. An approval is charged to
   the token's limits like a transfer. The spender can then move its allowance wherever it likes, so a spender
