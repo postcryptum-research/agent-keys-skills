@@ -102,7 +102,23 @@ now, replace later.
    account, its address and its funds stay as they are. The new mandate starts with nothing spent.
 
 If the replacement key already exists, `permission rotate --old-id <old id>` does steps 1 and 4 in one
-operation. Do not wait for a replacement to revoke.
+operation, and keeps the old permission's guardian, if any, for the new one. Do not wait for a replacement to
+revoke.
+
+### A part of the mandate misbehaves (a venue's decoder, the Safe judge), the agent is fine
+
+On a policy divided into parts (agent-keys #251), one part can be stopped and the rest of the mandate keeps
+working. The owner runs:
+
+```sh
+agent-signer permission pause --agent <config> --env-file <.env> --module <the decoder's or judge's address>
+```
+
+The guardian the owner named for the mandate (`permission show` prints it) can do the same from its own
+address: `pause(account, permissionId right-padded to 32 bytes, module, true)` on the policy. The command
+tries the call from the account first and says so when the policy has no guardian (every policy deployed
+before the division): then the owner revokes or rotates as below. `permission show` prints a `PAUSE module`
+line while it holds; `--lift` lifts it. If the agent itself is in doubt, this is not enough: revoke.
 
 ### The agent's key is lost, nobody else has it (a wiped chip, a dead machine)
 
