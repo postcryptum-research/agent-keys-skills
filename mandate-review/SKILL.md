@@ -44,7 +44,7 @@ both values. On a `DIFF` the chain's value is the one in force. It also prints `
 from the file are **not listed**, because the chain keeps no list. A review from a file can therefore show that
 the chain allows less than the file, never that it allows nothing more. Say so.
 
-On a policy divided into parts (agent-keys #251; the test networks get it with their next redeploy),
+On a policy divided into parts (agent-keys #251; on the three test networks since 2026-11-28),
 `permission show` also prints `guardian`: the address the owner named to pause one part of this mandate (a
 venue's decoder, the Safe judge), or `none`. A guardian can stop the agent's use of a part and lift its own
 stop; it cannot lift the owner's, widen the mandate or move funds. A `PAUSE module <address>` line names a
