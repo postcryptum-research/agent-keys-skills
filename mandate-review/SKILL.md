@@ -49,8 +49,8 @@ On a policy divided into parts (agent-keys #251; the test networks get it with t
 venue's decoder, the Safe judge), or `none`. A guardian can stop the agent's use of a part and lift its own
 stop; it cannot lift the owner's, widen the mandate or move funds. A `PAUSE module <address>` line names a
 part that is paused now: the agent's new calls through it are refused until it is lifted (the owner lifts any
-pause, the guardian only its own), and the rest of the mandate runs. An order the agent registered at a venue
-before the pause stays good until it expires. Say both. An older policy prints neither line.
+pause, the guardian only its own), and the rest of the mandate runs. A venue's pause also voids the orders the
+agent registered there before it, while it holds. Say both. An older policy prints neither line.
 
 A specific guess can be tested, though. Add the entries you wonder about to `policy.allow` in a **copy** of
 the config (`jq '.policy.allow += [{"target": "0x…", "selector": "0x…"}]' agent.json > probe.json`) and

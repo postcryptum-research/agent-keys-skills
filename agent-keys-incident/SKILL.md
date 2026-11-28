@@ -118,10 +118,9 @@ The guardian the owner named for the mandate (`permission show` prints it) can d
 address: `pause(account, permissionId right-padded to 32 bytes, module, true)` on the policy. The command
 tries the call from the account first and says so when the policy has no guardian (every policy deployed
 before the division): then the owner revokes or rotates as below. `permission show` prints a `PAUSE module`
-line while it holds; `--lift` lifts it. The guardian lifts only its own pause, never the owner's. A pause
-stops new calls through the part; an order the agent registered at that venue before it stays good until it
-expires, and only a revocation (`permission revoke`) ends those at once. If the agent itself is in doubt, or
-such an order must not settle, a pause is not enough: revoke.
+line while it holds; `--lift` lifts it. The guardian lifts only its own pause, never the owner's. A venue's
+pause also voids, while it holds, the orders the agent registered there before it: the venue cannot settle
+them. If the agent itself is in doubt, a pause is not enough: revoke.
 
 ### The agent's key is lost, nobody else has it (a wiped chip, a dead machine)
 
