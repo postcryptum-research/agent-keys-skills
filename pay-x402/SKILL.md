@@ -31,8 +31,10 @@ curl -s -o /dev/null -D - "$URL" | tr -d '\r' | awk 'NR==1 {print} tolower($1)==
 The first line is the status. If it is not `402`, the resource is free or broken and there is nothing to pay.
 The second line is the offer; decode it with `base64 -d`. The JSON names, per offer in `accepts`: `amount`
 (in the token's base units), `asset` (the token's address), `payTo` (who is paid) and `network`
-(`eip155:<chain id>`). `x402 fetch` takes the `exact` offer on the account's chain in a token the mandate may
-pay x402 in; other offers are ignored.
+(`eip155:<chain id>`). `x402 fetch` takes the first offer the account can pay: the `exact` scheme on the account's chain, in a token
+the mandate may pay x402 in, by EIP-3009, under that token's own signing domain. It passes over the rest and
+says why for each, among them Circle Gateway's batched payments (Nanopayments, `GatewayWalletBatched`), which
+take a plain key's signature and not a smart account's.
 
 Check two things the server only claims:
 
@@ -114,6 +116,7 @@ server's statement; `cast receipt <transaction> --rpc-url <rpc>` shows what the 
 
 | What you see | What it means | What to do |
 |---|---|---|
+| `no payment option this account can pay; nothing was registered or signed (option 0: …)` | every offer is of a kind this account cannot pay: another chain or token, another transfer method, or Circle Gateway's batched payments. Nothing was registered or spent | Tell the user why, quoting the reasons. The server may offer an ordinary x402 payment settled by a facilitator; that one this account can pay |
 | `the server asks N base units …, more than --max-amount M` | the price is above what the user agreed to. Nothing was registered or spent | Tell the user the price; pay only on their word, with a new cap |
 | `AA23 reverted … inner revert 0x3e4983f6…` after the `x402: pay …` line | the mandate refused the payment: above the cap per payment, above the budget left, or the token may not pay x402. Nothing was spent | Report which limit. Do not split the purchase or look for another way to pay; a higher limit is the owner's to set |
 | `status: 402` after `registered: tx …` | the payment was registered and signed, and the server did not settle it. The amount stays booked against the budget until the authorization expires | Report it, with the authorization's nonce and its `valid before` time. Do not pay again at once: that books a second amount. After the expiry, reclaim (below) |
