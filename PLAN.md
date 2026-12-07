@@ -1,6 +1,10 @@
 # agent-keys-skills: plan
 
 Status: the first batch is written, run once and under review. The repository stays private until that review is done.
+On 2026-12-07 the texts were checked against agent-keys `3f215d1d62f05ed7747261e9c8df31c792386943` (the policy
+redeployed on 2026-12-03/04, the carry of spent amounts at a rotation, the withdrawn mark, the recovery key's
+replacement and removal, the guardian and pauses, Seaport bids, `op batch` and the `order` commands) and
+corrected; they were not run again.
 
 ## What this repository is for
 
