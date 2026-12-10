@@ -245,5 +245,5 @@ after three wrong tries.
 - Name what is still open: a replacement agent key, a new recovery key, a mandate that expires on `<date>`.
 
 ---
-Run with agent-keys at commit `9e5d331ea7706632e5a5651d4180a7ff10b15883`, `agent-signer` 0.1.0.
-Text checked against agent-keys `3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07, not run again since.
+Text checked against agent-keys `3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07; the edits the run below asked for are not made yet.
+Run with agent-keys at commit `5b93b59dbe447969405f4b67b5c03723e7b63e03`, `agent-signer` 0.1.0, on 2026-12-10.
