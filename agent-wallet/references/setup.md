@@ -122,7 +122,7 @@ the owner confirms two things:
 
 - **The owner key in the file is theirs.** Compare `ownerPublicKey` (`x` and `y`, every digit) with what their
   own device shows for `key show`.
-- **The mandate is what they want.** Read it to them in plain words (the mandate-review skill does this), or
+- **The mandate is what they want.** Read it to them in plain words (the mandate-review skill of this repository does this, if it is installed), or
   have them read `policy` themselves.
 
 Hand both to the owner and wait for their yes. Do not fund on their behalf before it. (With `ownerKeyOnly`

@@ -1,22 +1,22 @@
 # agent-keys-skills: plan
 
-Status: the first batch is written, run once and under review. The repository stays private until that review is done.
-On 2026-12-07 the texts were checked against agent-keys `3f215d1d62f05ed7747261e9c8df31c792386943` (the policy
-redeployed on 2026-12-03/04, the carry of spent amounts at a rotation, the withdrawn mark, the recovery key's
-replacement and removal, the guardian and pauses, Seaport bids, `op batch` and the `order` commands) and
-corrected; they were not run again.
+Status: the first batch is written, reviewed and merged (2026-12-12), and run three times by fresh agents on a
+local trial ground (2026-11-22, 2026-12-10, 2026-12-12). The texts were last checked against agent-keys
+`88015388d36fa61cf9808550c439fdddddd5d5da`; the small edits the last run asked for are not run again. The
+repository stays private until the steps listed in the README's run row are done.
 
 ## What this repository is for
 
-Skills that let an AI agent use [agent-keys](https://github.com/postcryptum-research/agent-keys) — hardware-held keys
-and on-chain spending limits for AI agents — through its `agent-signer` command-line tool.
+Skills that let an AI agent use [agent-keys](https://github.com/postcryptum-research/agent-keys) (hardware-held keys
+and on-chain spending limits for AI agents) through its `agent-signer` command-line tool.
 
 ## Rules for every skill
 
 - A skill prepares and explains. It never performs an owner operation: the owner signs on the owner device.
 - A skill never asks for a key, a PIN or a passphrase, and never prints one.
-- A skill never installs software by piping a download into a shell. It builds the tool from a tagged source or
-  checks a published checksum.
+- A skill never installs software by piping a download into a shell. It builds the tool from a source it can
+  name later: a release tag, or a commit that is written down (`agent-signer --version` prints it), while the
+  skills need features no release carries yet.
 - One copy of each skill, here. The main repository links to it and keeps no duplicate.
 
 ## First batch

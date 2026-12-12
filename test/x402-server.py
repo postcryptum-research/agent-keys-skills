@@ -4,7 +4,7 @@ and answered 200. /quote and /premium differ in price; /unsettled never settles;
 reports a successful settlement it never made; /quiet settles and answers 500 with no PAYMENT-RESPONSE.
   x402-server.py <port> <rpc url> <token> <payee> <facilitator's test key>
 """
-import base64, json, subprocess, sys
+import base64, json, re, subprocess, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 port, rpc, token, payee, key = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
@@ -30,6 +30,10 @@ class Handler(BaseHTTPRequestHandler):
         if not payment or self.path == "/unsettled":
             return self.refuse()
         p = json.loads(base64.b64decode(payment))["payload"]; a = p["authorization"]
+        # the fields go to `cast` as arguments: hex and decimal only, so that none can read as an option
+        fields = [a["from"], a["to"], a["value"], a["validAfter"], a["validBefore"], a["nonce"], p["signature"]]
+        if not all(re.fullmatch(r"0x[0-9a-fA-F]+|[0-9]+", str(f)) for f in fields):
+            return self.refuse()
         if self.path == "/claimed":
             # says it settled, and settles nothing: the tool asks the token and says `booked:`
             claimed = {"success": True, "network": "eip155:84532", "payer": a["from"], "transaction": "0x" + "00" * 32}

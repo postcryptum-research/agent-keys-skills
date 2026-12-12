@@ -233,8 +233,6 @@ reader who is not a developer keep to the few that matter.
 - **Any `DIFF`.** The file and the chain disagree. Quote both values and say which is in force. A
   `DIFF … — on chain, NOT in the config` from `--installed` is the one to lead with: the agent can do something
   the file does not show.
-- **A gas wallet.** When `account status` names one, a hot key sits on this machine outside the mandate: it can
-  lose what it holds (gas money), nothing of the account's. With a bundler there is none.
 - **A guardian.** Whoever holds the `guardian` address can pause a part of the mandate: a delay or a stop of
   the agent's work, never a loss of funds. Ask the user whether they know who it is; an address they do not
   know is worth raising with the owner.

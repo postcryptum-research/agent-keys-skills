@@ -221,7 +221,9 @@ its mandate meanwhile.
   ```
   `<p256Validator>` is the current one in the deployments file the config points to; `--retire` is the
   `root validator` that `owner status` printed before the recovery (often the same address as `--validator`,
-  which is allowed).
+  which is allowed). With the same address, the second command reads, for example:
+  `agent-signer owner set-root --agent <config> --env-file <.env> --as-recovery --validator 0x<the address>
+  --retire 0x<the same address> --not-a-phone --new-key '<the new owner key>'`.
   The first command makes the recovery key root (`owner status`: `is root now = true`); the second hands root
   to the new owner key and retires the stolen one, so it signs nothing any more. For a new owner key on a
   phone, `--to-phone <its label>` (the key `key create --phone` enrolled) takes the place of `--not-a-phone

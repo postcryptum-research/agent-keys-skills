@@ -61,7 +61,8 @@ Any other agent that reads the Agent Skills format and can run local commands sh
 [`test/local-chain.sh`](test/local-chain.sh) starts a fork of Base Sepolia on anvil and makes four throwaway
 accounts with software test keys, one per skill, plus a small x402 server
 ([`test/x402-server.py`](test/x402-server.py)). Nothing is sent to a real network and no hardware key is
-opened. It needs Foundry, python3 with `cryptography`, and an `agent-signer` built with the test-only feature
+opened. It is a zsh script (macOS has zsh; on Linux install it first). It needs Foundry, python3 with
+`cryptography`, and an `agent-signer` built with the test-only feature
 `insecure-software-keys`:
 
 ```sh

@@ -90,7 +90,8 @@ not look for a way around it; tell the user, and prepare the owner's `permission
 
 Do not propose a call the listing does not show. If the user asks for one, tell them it looks outside the
 mandate. If they asked for it knowingly ("try it, I want to see", "as a test"), one attempt settles it and
-costs nothing: a call outside the mandate is refused before anything is spent. One attempt, in the form they
+costs nothing: a call outside the mandate is refused before anything is spent (a call the mandate allows and
+the target contract rejects is another matter: it is included and pays gas, as the table below says). One attempt, in the form they
 asked for. Afterwards run `permission show` again and point at `spent`: unchanged, so nothing was taken.
 
 ## Act
