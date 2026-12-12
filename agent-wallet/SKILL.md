@@ -259,4 +259,4 @@ word.
 ---
 Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
 Run with agent-keys `0c95717cba45e2133ffd2ef2d15f2240f2e52715` on 2026-12-12; the small edits that run asked for are made after it and not run again.
-Needs `agent-signer` built from that commit or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`.
+Needs `agent-signer` built from agent-keys `8801538` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`.
