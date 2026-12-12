@@ -23,26 +23,39 @@ are two different reviews, and the report must say which one it is:
 If the account exists, always read the chain. A file that was edited after the install proves nothing.
 
 ```sh
-"$AGENT_SIGNER" permission show --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
+"$AGENT_SIGNER" permission show --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE" --installed
 "$AGENT_SIGNER" account status  --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
 "$AGENT_SIGNER" owner status    --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
 ```
 
-All three only read. Run nothing else from `agent-signer` in a review. On a machine that cannot reach the
+All three only read. Run nothing else from `agent-signer` in a review. They need a build from agent-keys
+`master` at `88015388d36fa61cf9808550c439fdddddd5d5da` or later: the release `0.1.0-pre.3` refuses
+`--installed` as an unknown argument (then run `permission show` without it, and say that the list of what the
+chain allows beyond the file could not be read). On a machine that cannot reach the
 agent's chip, the config needs `agentPublicKey` for these to work. For `cast`, take the RPC URL from the
 `.env` without printing the file: `RPC=$(sed -n -e 's/^BASE_SEPOLIA_RPC_URL=//p' -e 's/^RPC_URL=//p' "$AGENT_ENV_FILE" | head -1)`. Do not
-print the config or the `.env`: they can hold secrets.
+print the config or the `.env`: they can hold secrets. To read the mandate from the file, take only the fields
+that cannot: `jq '{account, permissionId, deployments, ownerPublicKey, agentPublicKey, policy}' "$AGENT_CONFIG"`.
+The key entries (`owner`, `agent`, `recovery`, `secondKey`) are left out on purpose: in a test setup they hold
+the keys themselves.
 
-`account status` also names the chain (say whether it is a test network: the user asked about their money),
-the account's ETH balance, its `ep deposit` (ETH already set aside for gas) and whether a paymaster pays its
-gas (`gas budget left` above zero). `owner status` prints the root key and the recovery key's state:
-`installed`, and `is root now` (true only in the middle of a recovery).
+`account status` also names the chain (say whether it is a test network: the user asked about their money)
+and the node that answered: when its `node:` line says `on this machine`, the chain read is a local chain or a
+fork with the network's id, and the report says so. It prints the account's ETH balance, its `ep deposit` (ETH
+already set aside for gas), the `gas wallet` (or `none — operations go through the bundler`) and whether a
+paymaster pays its gas (`gas budget left` above zero). `owner status` prints the root key and the recovery
+key's state: `installed` (the module is on the account), `may take root` (the account lets it make itself root:
+without it the recovery key cannot replace a lost owner key) and `is root now` (true only in the middle of a
+recovery).
 
 `permission show` prints one line per field: `ok` when chain and file agree, `DIFF` when they do not, with
-both values. On a `DIFF` the chain's value is the one in force. It also prints `spent`, and for each token
-`chain <max per operation>/<budget> (spent <n>)`. Its last line matters: entries allowed on chain but absent
-from the file are **not listed**, because the chain keeps no list. A review from a file can therefore show that
-the chain allows less than the file, never that it allows nothing more. Say so.
+both values. On a `DIFF` the chain's value is the one in force. It also prints `spent` (in wei), and for each
+token `chain <n> per operation, <n> budget (spent <n>), x402 on|off / config …`, in the token's smallest units.
+Those lines start from the file, so entries the chain allows and the file does not name are not among them.
+`--installed` lists them, read from the transaction that installed the permission, each as
+`DIFF … — on chain, NOT in the config`. If `--installed` ends with an error (an RPC that does not serve the
+chain's earlier state, which the error names with `--from-block`, or an install it cannot read), the list was
+not read: say that the chain may allow more than the file shows.
 
 On a policy divided into parts (agent-keys #251; on the three test networks since 2026-11-28),
 `permission show` also prints `guardian`: the address the owner named to pause one part of this mandate (a
@@ -62,9 +75,10 @@ under a `signer module` line, when the deployments file marks that module as fau
 command then prints a `WITHDRAWN:` notice with the reason). The tool refuses the agent's operations under such a
 mandate. The mark is in the tools, not on chain: it does not stop the agent's key used with other software.
 
-A specific guess can be tested, though. Add the entries you wonder about to `policy.allow` in a **copy** of
-the config (`jq '.policy.allow += [{"target": "<address>", "selector": "<selector>"}]' agent.json > probe.json`) and
-run `permission show` on the copy: each prints `ok` or `NOT allowed on chain`. Worth doing when the file has
+If `--installed` could not read the list, a specific guess can still be tested. Add the entries you wonder
+about to `policy.allow` in a **copy** of the config (`jq '.policy.allow += [{"target": "<address>", "selector":
+"<selector>"}]' agent.json > probe.json`) and run `permission show` on the copy: each prints `ok allow …`, or
+`DIFF allow … — in the config, NOT allowed on chain`. Worth doing when the file has
 already shown a `DIFF`: the other functions of an allowed token, ETH to the addresses that appear elsewhere
 in the mandate. Delete the copy afterwards, and report it as a spot check, not as proof.
 
@@ -79,7 +93,7 @@ in the mandate. Delete the copy afterwards, and report it as a spot check, not a
 | `validAfter`, `validUntil` | dates in UTC; how many days are left |
 | `tokens` entry | "at most N per operation and M in total of `<symbol>`", in the token's units (`cast call <token> "decimals()(uint8)"`; USDC has 6) |
 | `payees` | `"anyone"`: the agent chooses who is paid. A list: only those addresses |
-| `"x402": true` | the agent may also pay web APIs in this token, from the same budget |
+| `"x402": true` | the agent may also pay web APIs in this token, from the same budget. `permission show` says `x402 on` or `off` for the token, on chain and in the file; a difference is a `DIFF` |
 | `period` | "the budgets renew every N" (seconds; `86400` is a day, from 00:00 UTC). Each budget is then per period, and across a renewal up to twice a budget can go in a short time |
 | `venues` entry | a place where the agent may trade or call past the allow-list. Say it by its `kind`, below |
 | `nativeFace` | on a chain whose gas token is also an ERC-20 (Arc testnet: USDC): "one budget for both": what that token's limit charges counts against `maxValuePerOp` and `budget` too |
@@ -123,7 +137,8 @@ Selectors you will meet:
 The question behind every review: if the agent's machine were taken over today, what is the most that could
 leave before the owner revokes it? Work it out and state it as one sentence with numbers:
 
-- ETH: the budget left (`budget − spent`), or the account's balance if that is smaller. It can go to the
+- ETH: the budget left (`budget − spent`), or the account's balance plus its `ep deposit` if that is smaller.
+  A `maxValuePerOp` above the budget is no limit of its own: the budget is. It can go to the
   addresses that have a `0x00000000` entry, and it can go as gas: the budget pays the fees of the operations
   the account pays for itself, and fees go to whoever delivers the operation. So count the whole ETH budget
   left as able to leave, even when no ETH transfer is allowed.
@@ -196,14 +211,19 @@ reader who is not a developer keep to the few that matter.
   refuse the agent's operations under this mandate. The remedy is the owner's `permission rotate` onto a
   current module. Until then the mandate stays installed on chain: an agent key driven by other software is not
   stopped by the mark, so if that matters, a pause by the guardian or the owner, or a revocation, is what acts.
-- **No recovery key** (`owner status`: `installed = false`). Not a limit of the agent, and still the first
+- **No recovery key** (`owner status`: `installed = false`, or `may take root = false`, which leaves an
+  installed key unable to replace the owner's). Not a limit of the agent, and still the first
   thing an owner should know: with the owner key lost, nobody can ever change, cancel or renew this mandate,
   and once it expires the account is frozen with what it holds.
 - **The owner's key within reach of the agent's machine.** Look at where the config's `owner` entry points:
   the same chip as the agent's key, a key file on this disk, or a `software` key in the file itself. The
   mandate binds the agent's key only; whoever takes a machine that also holds the owner's key has no limits
   at all. A `software` key is for tests and never for funds.
-- **Any `DIFF`.** The file and the chain disagree. Quote both values and say which is in force.
+- **Any `DIFF`.** The file and the chain disagree. Quote both values and say which is in force. A
+  `DIFF … — on chain, NOT in the config` from `--installed` is the one to lead with: the agent can do something
+  the file does not show.
+- **A gas wallet.** When `account status` names one, a hot key sits on this machine outside the mandate: it can
+  lose what it holds (gas money), nothing of the account's. With a bundler there is none.
 - **A guardian.** Whoever holds the `guardian` address can pause a part of the mandate: a delay or a stop of
   the agent's work, never a loss of funds. Ask the user whether they know who it is; an address they do not
   know is worth raising with the owner.
@@ -239,8 +259,8 @@ Use this shape. Keep it short enough to be read whole.
 <each DIFF with both values, or "They agree on every field shown">
 
 ## Not checked
-<what you could not see: entries on chain that the file does not name, the code of the contracts allowed,
-allowances to spenders you were not told about>
+<what you could not see: entries on chain that the file does not name, when `--installed` could not read the
+install; the code of the contracts allowed; allowances to spenders you were not told about>
 
 ## Questions for you
 <what only the owner knows: whose an address is, what a limit was meant to be. Leave out if none>
@@ -267,5 +287,5 @@ mandate with a Seaport venue.
 Never ask for a key, a PIN or a passphrase, and never print one. A review needs none.
 
 ---
-Text checked against agent-keys `3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07; the edits the run below asked for are not made yet.
-Run with agent-keys at commit `5b93b59dbe447969405f4b67b5c03723e7b63e03`, `agent-signer` 0.1.0, on 2026-12-10.
+Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
+Needs `agent-signer` built from that commit or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`.

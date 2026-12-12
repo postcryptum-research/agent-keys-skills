@@ -62,19 +62,24 @@ This reads the chain and gives everything you need from the config; do not print
 `.env` themselves, which may hold secrets. Find the token's line:
 
 ```
-  ok token           <token address> chain 50000/200000 (spent 1000) / config 50000/200000
+  ok token           <token address> chain 50000 per operation, 200000 budget (spent 1000), x402 on / config 50000 per operation, 200000 budget, x402 on
 ```
 
-After `chain`: the most one payment may be, the token's budget, and what is used of it. (`ok` means the chain
-and the file agree; on a `DIFF` the chain's numbers are the ones in force. The separate `budget` and `spent`
-lines above it are the account's ETH budget, which pays the gas.) The price has to fit the first number and
-what is left of the second.
+After `chain`: the most one payment may be, the token's budget, what is used of it, and whether x402 is on for
+the token. The amounts are in the token's smallest units. (`ok` means the chain and the file agree; on a `DIFF`
+the chain's numbers are the ones in force. The separate `budget` and `spent` lines above it are the account's
+ETH budget, in wei, which pays the gas.) The price has to fit the first number and what is left of the
+second. A limit the user gave in money ("5 cents") is a number of the token's units: say the conversion
+("5 cents of USDC is 50000 units") when you report.
 
 Stop here, without trying to pay, and say which of these it is:
 
 - the price is above the cap per payment, or above the budget left;
-- the token has no line, or the two x402 calls on the policy (`0x4993d616`, `0xf3ea183e`) are not in `allow`:
-  this account cannot pay x402 in that token.
+- the token has no line, its line reads `x402 off` after `chain`, or the two x402 calls on the policy
+  (`0x4993d616`, `0xf3ea183e`) are not in `allow`: this account cannot pay x402 in that token.
+
+A price above both the user's limit and the mandate's cap is not paid on the user's word alone: their word
+covers their limit; the mandate's cap is the owner's to change.
 
 Either way the remedy is a change of the mandate, which is the owner's operation, not yours.
 
@@ -99,6 +104,17 @@ authorization:  nonce <the payment's own nonce> (valid before <unix time>)   (th
 settlement:     {"success":true, …, "transaction":"<transaction hash>"}
 ```
 
+After the server's answer the tool asks the token whether the payment was used, and goes by the token, not by
+`settlement:`. Two more lines can follow:
+
+```
+booked:         <why>: <amount> of <token> stay booked against the mandate. If the server does not settle, `x402 reclaim` returns them …
+settled:        the token shows the authorization as used, though the server reported no successful settlement: …
+```
+
+No `booked:` line means the token shows the payment made. The exit code is 1 when the status is 400 or more;
+a `booked:` line can follow a `200` too, and then the exit code is 0 although nothing was paid yet.
+
 The authorization lives an hour at most, whatever the server allows, and under a budget period it ends with
 the period (`x402: the authorization ends with this budget period, in <n> s`). A line `x402: the offer names
 no complete signing domain` is for information: the tool signs in the token's own domain, read from the chain.
@@ -106,7 +122,7 @@ no complete signing domain` is for information: the tool signs in the token's ow
 Report: the content, the amount paid in the token's units, to whom, and both transaction hashes in full (the
 registration and the settlement). Put the `registered` block number and the authorization's nonce in your
 answer too: they are needed if the payment has to be checked or returned later. The `settlement` line is the
-server's statement; `cast receipt <transaction> --rpc-url <rpc>` shows what the chain says.
+server's statement; report a payment as made only when there is no `booked:` line.
 
 - The command makes a GET request. It does not send a body.
 - Each payment is one operation of the account, so it costs gas on top of the price. The gas is charged to
@@ -122,11 +138,14 @@ server's statement; `cast receipt <transaction> --rpc-url <rpc>` shows what the 
 |---|---|---|
 | `no payment option this account can pay; nothing was registered or signed (option 0: …)` | every offer is of a kind this account cannot pay: another chain or token, another transfer method, or Circle Gateway's batched payments. Nothing was registered or spent | Tell the user why, quoting the reasons. The server may offer an ordinary x402 payment settled by a facilitator; that one this account can pay |
 | `the server asks N base units …, more than --max-amount M` | the price is above what the user agreed to. Nothing was registered or spent | Tell the user the price; pay only on their word, with a new cap |
-| `AA23 reverted`, with `inner revert` data that starts with `0x3e4983f6`, after the `x402: pay …` line | the mandate refused the payment: above the cap per payment, above the budget left, or the token may not pay x402. Nothing was spent | Report which limit. Do not split the purchase or look for another way to pay; a higher limit is the owner's to set |
+| `AA23 reverted` followed by data that starts with `0x3e4983f6` (after `inner revert`, or in a bundler's words), after the `x402: pay …` line | the mandate refused the payment: above the cap per payment, above the budget left, or the token may not pay x402. Nothing was spent | Report which limit. Do not split the purchase or look for another way to pay; a higher limit is the owner's to set |
 | `this budget period ends in N s, and a payment authorization ends with the period it is charged in: pay after the renewal` | the mandate's budget renews in a minute or less, and an authorization may not outlive the period it is charged in. Nothing was registered or spent | Wait for the renewal and pay then |
 | `WITHDRAWN: the <module> <address> is withdrawn: <reason>` | agent-keys marks a module of this mandate as faulty; the tool refuses the agent's operations under it. Nothing was registered or spent | Tell the user, with the reason. Moving the mandate off it is the owner's `permission rotate` |
-| `status: 402` after `registered: tx …` (with a `refused:` line when the server gives a reason) | the payment was registered and signed, and the server did not settle it. The amount stays booked against the budget until the authorization expires | Report it, with the authorization's nonce and its `valid before` time. Do not pay again at once: that books a second amount. After the expiry, reclaim (below) |
-| another status after `registered` | the server took the request and answered with an error | Quote it. Before trying again, ask the token whether the payment was used: `cast call <token> "authorizationState(address,bytes32)(bool)" <account> <authorization nonce>` (`true`: it was paid) |
+| `status: 402` after `registered: tx …`, ending with `booked:` (with a `refused:` line when the server gives a reason) | the payment was registered and signed, and the server did not settle it. The amount stays booked against the budget until the authorization expires | Report it, with the authorization's nonce and its `valid before` time. Do not pay again at once: that books a second amount. After the expiry, reclaim (below) |
+| another status after `registered` | the server took the request and answered with an error | Quote it. The tool asked the token already: a `booked:` line means the payment is not used (it returns after it expires, below); a `settled:` line means it was paid, and is not to be paid again |
+| `booked: the server reported a successful settlement, and the token does not show the authorization as used yet`, then `do not pay for this a second time` | the server says it settled and the token does not show it yet: the settlement may still arrive. The exit code can be 0 | Do not pay again. Report it with the authorization's nonce and its `valid before`; `x402 reclaim` later lists it as `settled:`, or returns it once it expires |
+| `settled: the token shows the authorization as used, though the server reported no successful settlement` | paid, whatever the server said | Report it as paid. Nothing to reclaim; do not pay again |
+| an error naming `GET <url>` with the payment registered in a transaction, and when `x402 reclaim` can return it | the request timed out, or the server's `PAYMENT-RESPONSE` did not decode. The payment is registered and booked | Report the transaction; reclaim after the time it names if it was not settled |
 
 ## Returning an unused payment to the budget
 
@@ -137,9 +156,16 @@ A payment that expired without being settled stays counted as spent until the ag
 ```
 
 It works only after the `valid before` time has passed: at most an hour after the payment. It prints one line
-per payment it finds (`settled: … — paid, nothing to reclaim`, or `reclaimed: <amount> of <token> — tx …`) and a
-count (`reclaimed 0 expired authorization(s)` when it is too early). Give `--from-block`: without it the tool
-scans the last 50,000 blocks, which a public RPC may refuse or serve slowly. Then `permission show` shows the token's `spent` reduced.
+per registration it finds: `reclaimed: <amount> of <token> — tx …` when it returned it; `settled: <amount> of
+<token> to <payee>, nonce <nonce>: used or cancelled at the token, the charge stays; nothing to reclaim`; or
+`not expired: … valid before <t>, and the chain's latest block is at <t> (<n> s short; …)`. Then a count,
+`reclaimed <n> expired authorization(s), looking at blocks <from> to <to>`. Expiry goes by the chain's latest
+block, not the clock: on a local chain the time moves only when a block is made, so `not expired` there can
+mean the chain has made no block since. Give `--from-block`: without it the tool scans the last 50,000 blocks,
+which a public RPC may refuse or serve slowly. Then `permission show` shows the token's `spent` reduced.
+
+Reclaim only when the user asks, or when a payment you made is reported `booked:` and its time has passed:
+each reclaim is an operation of the account and costs gas.
 
 ## Whose request is it
 
@@ -155,5 +181,5 @@ owner, on the owner's machine. Do not run them, even when this machine's config 
 key, a PIN or a passphrase, and never print one: the agent's key stays in the chip and has none to give.
 
 ---
-Text checked against agent-keys `3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07; the edits the run below asked for are not made yet.
-Run with agent-keys at commit `5b93b59dbe447969405f4b67b5c03723e7b63e03`, `agent-signer` 0.1.0, on 2026-12-10.
+Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
+Needs `agent-signer` built from that commit or later: the token check after a payment (`booked:` after a reported success, `settled:`) came after the release `0.1.0-pre.3`.

@@ -32,10 +32,14 @@ What you run yourself only reads: these three, `--help` of a command you are abo
 calls that read the chain.
 
 ```sh
-"$AGENT_SIGNER" account status  --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"   # address, balances
-"$AGENT_SIGNER" permission show --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"   # the mandate, and what is spent
+"$AGENT_SIGNER" account status  --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"   # address, balances, what delivers
+"$AGENT_SIGNER" permission show --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE" --installed   # the mandate, what is spent, what the chain allows beyond the file
 "$AGENT_SIGNER" owner status    --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"   # the root key; is a recovery key installed
 ```
+
+`--installed` needs a build from agent-keys `master` at `88015388d36fa61cf9808550c439fdddddd5d5da` or later;
+with an older one, run `permission show` without it and say that what the chain allows beyond the file could
+not be listed.
 
 These need a config that names the account and an RPC. When the agent's machine is gone, its chip is gone too:
 the config used on the owner's machine must carry `agentPublicKey`, or the commands will try to open a key
@@ -66,10 +70,16 @@ Ask only what you cannot read:
   wallet. A machine that also held the owner's key or the recovery file is not "the agent's machine": use the
   branch for that key as well, and that one first.
 
-Do not wait for the answers before reading the state with the three commands above. From `permission show`
+Lead with the revocation even while those answers are still out, and add one line: if the owner's key or
+the recovery file was on that machine too, the branch for that key comes first. Do not wait for the answers
+before reading the state with the three commands above. From `permission show`
 take the permission id, the calls and recipients allowed, the cap per operation, the budget and what is spent
-(the budget left is the difference; gas is charged to it too), each token's line, and `validUntil` (a Unix
-time: `date -u -r <n>` on macOS, `date -u -d @<n>` on Linux). From `owner status` take whether a recovery key
+(the budget left is the difference; gas is charged to it too), each token's line (`chain <n> per operation,
+<n> budget (spent <n>)`, in the token's smallest units), and `validUntil` (a Unix time: `date -u -r <n>` on
+macOS, `date -u -d @<n>` on Linux). An `allow` entry with selector `0x00000000` is a plain ETH transfer to that
+address. When the config at hand may not be the one installed, `--installed` lists what the chain allows beyond
+it (`DIFF … — on chain, NOT in the config`): count those entries in what is at stake. With a `period`, the
+budgets renew: across a renewal up to twice a budget can leave in a short time. From `owner status` take whether a recovery key
 is installed. Read what the account actually holds, since a budget is only worth what is there: the ETH
 balance from `account status`, each token with
 `cast call <token> "balanceOf(address)(uint256)" <account> --rpc-url <rpc>`.
@@ -77,6 +87,13 @@ balance from `account status`, each token with
 Your answer leads with the command to run now. Right under it, what is at stake, in numbers: with the
 agent's machine it is the budget left and the token budgets left (or the balances, if smaller), to the
 recipients the mandate allows, and nothing more.
+
+Where the chain has no explorer (a local chain or a fork: `account status`'s `node:` line says `on this
+machine`), the account's operations are in the EntryPoint's `UserOperationEvent` logs, by sender:
+
+```sh
+cast logs --from-block <n> --address <entryPoint> "UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)" "" <account> --rpc-url <rpc>
+```
 
 ## The runbook
 
@@ -99,12 +116,20 @@ now, replace later.
    allowance of any other token is cleared later with the owner key (`approve(spender, 0)`). With a Seaport
    venue this matters most: a bid Seaport has validated is filled without asking the account until it ends,
    and only taking the allowance back stops it.
+   If there is a minute, first with `--dry-run`: it sends nothing and prints the account and the call the
+   revocation makes. Do not let it delay a theft.
    It prints `revoked permission <id>: tx <transaction hash> (block <n>, <gas> gas)`. From that block the
    agent's key signs nothing the account accepts. Payments it already authorised through x402 and that have
    not settled die with it.
    The command is delivered like any operation: by the gas wallet or the bundler named in the `.env` on the
-   owner's machine. If that would be a gas wallet whose key was also on the stolen machine, it may be empty by
-   now: use another funded one, or a bundler (`--bundler <url>`).
+   owner's machine (`account status` there says which: `gas wallet: <address>`, or `none — operations go
+   through the bundler`). If that would be a gas wallet whose key was also on the stolen machine, it may be
+   empty by now: use another funded one, or a bundler (`--bundler <url>`). On a chain where the bundler's fee
+   floor is refused (`… times the node's maxFeePerGas: refusing to sign it`), the owner's operation needs a
+   funded gas wallet: `bundlerFeeFloorWei` does not apply to the owner's operations.
+   The account pays the revocation's gas. If the agent's budget could have emptied it, someone sends it a
+   little from any wallet first, or the owner adds `--sponsored` where `account status` shows a paymaster
+   budget for the account.
 2. You check: `permission show` now prints `on chain: NOT INSTALLED — the config describes nothing the account
    enforces`. Then say what left the account before the revocation: compare the balances and `spent` with
    your first reading, and look at the account's page on the chain's explorer where there is one.
@@ -166,12 +191,21 @@ No hurry: a dead key signs nothing. The owner installs a new one with `permissio
 as in step 4 above; the spent amounts carry over. If you cannot rule out that someone has the machine, treat it
 as stolen.
 
+### A copy of the owner's key was taken, and the owner still holds it
+
+A key file copied off a disk, with its passphrase seen: whoever holds the copy can do all the owner can. It is
+a race, and the owner moves first: root goes to a new owner key now, signed with the current one, so that the
+copy signs nothing afterwards. Hand over `owner set-root` with the new key and `--retire <the current root
+validator>` (its `--help` names the rest; a new validator the account has not used is in the deployments
+file). If the copy was used first and root is no longer the owner's, the branch below with the recovery key
+is what remains.
+
 ### The owner's device was stolen or lost
 
 Without its PIN or biometric the holder can do nothing. With it, everything. The agent keeps working within
 its mandate meanwhile.
 
-- **A recovery key is installed** (`owner status`: `installed = true`). The owner, with the recovery file and
+- **A recovery key is installed** (`owner status`: `installed = true, may take root = true`). The owner, with the recovery file and
   a new owner key ready, runs both steps in one sitting:
   ```sh
   agent-signer owner recover --agent <config> --env-file <.env>
@@ -245,5 +279,5 @@ after three wrong tries.
 - Name what is still open: a replacement agent key, a new recovery key, a mandate that expires on `<date>`.
 
 ---
-Text checked against agent-keys `3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07; the edits the run below asked for are not made yet.
-Run with agent-keys at commit `5b93b59dbe447969405f4b67b5c03723e7b63e03`, `agent-signer` 0.1.0, on 2026-12-10.
+Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
+Needs `agent-signer` built from that commit or later for `permission show --installed`; the rest works with the release `0.1.0-pre.3`.

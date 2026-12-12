@@ -41,8 +41,8 @@ export AGENT_ENV_FILE=/path/to/.env
 ```
 
 Give the agent permission to run `agent-signer op send`, `op batch`, `order swap`, `order sell`, `order call`,
-`x402 fetch`, `x402 reclaim` and the read-only commands (`account status`, `permission show`, `owner status`)
-only. The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
+`x402 fetch`, `x402 reclaim` and the read-only commands (`account status`, `permission show` with its
+`--check` and `--installed`, `owner status`, `agent-signer --version`) only. The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
 `op send --root`) stay with a person.
 
 ## Run on
@@ -71,10 +71,14 @@ test/local-chain.sh stop  <out dir>
 
 ## Staying in step with agent-keys
 
-Each skill names, in its last line, the agent-keys commit it was run with. When the tool changes, the skills
-are run again before that line moves. The texts were last checked against agent-keys
-`3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07, and run as they stood on 2026-12-10; each skill says
-both above that line.
+Each skill names, in its last lines, the agent-keys commit it was checked against and the build it needs.
+When the tool changes, the skills are run again before those lines move. A build names its commit itself:
+`agent-signer --version` prints `agent-signer 0.1.0 (commit <40 hex digits>)`; one that adds `, with
+uncommitted changes` or says `commit not recorded` cannot be matched to a commit, and a run with it does not
+count. The texts were last checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on
+2026-12-12, with the edits the run of 2026-12-10 asked for (#6). Three of the four need a build from that
+commit or later: the release `0.1.0-pre.3` lacks `permission show --check` and `--installed`, and the token
+check after an x402 payment.
 
 ## Security, licence, contact
 

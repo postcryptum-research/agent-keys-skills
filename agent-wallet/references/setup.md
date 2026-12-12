@@ -11,8 +11,11 @@ marked "the owner's step" below.
 ## 1. Build the tool from source
 
 Never install it by piping a download into a shell. Clone
-`https://github.com/postcryptum-research/agent-keys`, check out a commit you can name later (there are no
-release tags yet), and build with the feature for this machine's chip. Needs Rust 1.94.1 or later.
+`https://github.com/postcryptum-research/agent-keys`, check out a commit you can name later, and build with
+the feature for this machine's chip. Needs Rust 1.94.1 or later. The release `v0.1.0-pre.3` (what
+`cargo install agent-signer --version 0.1.0-pre.3` gives) comes from before `permission show --check` and
+`--installed`, which these skills use: build from `master` at
+`88015388d36fa61cf9808550c439fdddddd5d5da` or later until a release carries them.
 
 ```sh
 cd agent-keys/signer
@@ -26,7 +29,8 @@ cargo build -p agent-signer --features <backend>     # the binary: target/debug/
 | Windows with a TPM | `windows-tpm` | `{"windows-tpm": "my-agent"}` |
 | a TROPIC01 USB devkit | `tropic01` | `{"tropic01": {"port": "/dev/ttyACM0", "slot": 1}}` |
 
-Record the commit: `git rev-parse HEAD`.
+Record what was built: `target/debug/agent-signer --version` prints `agent-signer 0.1.0 (commit <40 hex
+digits>)`, and adds `, with uncommitted changes` when the sources differ from that commit.
 
 ## 2. The agent's key, in this machine's chip
 
@@ -89,14 +93,17 @@ The `.env` beside it names the RPC and the delivery, and stays out of any reposi
 
 ```
 BASE_SEPOLIA_RPC_URL=https://…
-GAS_WALLET_KEYFILE=/path/to/gas.key
+BUNDLER_URL=<the bundler's URL>
 ```
 
 The tool takes the RPC from `BASE_SEPOLIA_RPC_URL`, or from `RPC_URL`, whatever the chain.
 
-`GAS_WALLET_KEYFILE` is a file with the key of a small funded account that submits the operations and pays
-for `account fund`. It has no rights over the agent's account. With `BUNDLER_URL` set, a bundler delivers the
-operations instead.
+With `BUNDLER_URL`, a bundler puts each operation on chain from its own wallet and is repaid from the account's
+balance, through the EntryPoint, within the mandate's budget: the `.env` holds no key. agent-keys'
+`docs/GETTING_STARTED.md` names a free endpoint for Base Sepolia. Without a bundler, `GAS_WALLET_KEYFILE`
+names a file with the key of a small funded account that submits the operations; `account fund` and
+`account create` always send from it. It has no rights over the agent's account, and it is an ordinary hot
+wallet outside what agent-keys protects: keep a few dollars in it.
 
 ## 5. The address
 
@@ -124,14 +131,17 @@ comes before any money goes in.)
 
 ## 7. Fund, and the first operation
 
+With a bundler, the owner sends some test ETH to the address from step 5, from any wallet; with a gas
+wallet, `account fund` sends it from there. Then the agent's first operation creates the account:
+
 ```sh
-agent-signer account fund --agent agent.json --env-file .env --wei 2000000000000000   # from the gas wallet
-agent-signer demo --agent agent.json --env-file .env                                  # deploys the account
+agent-signer account fund --agent agent.json --env-file .env --wei 2000000000000000   # only with a gas wallet
+agent-signer demo --agent agent.json --env-file .env                                  # creates the account
 ```
 
-`account fund` refuses to send to an address that could never be deployed. `demo` increments the project's
-counter, so it needs that call in `allow`; any other allowed call through `op send` deploys the account as
-well.
+`account fund` refuses to send to an address that could never be deployed; a transfer from another wallet has
+no such check, so let the owner's check of step 6 come first. `demo` increments the project's counter, so it
+needs that call in `allow`; any other allowed call through `op send` creates the account as well.
 
 With `ownerKeyOnly`, `demo` does not create the account. After `account fund`, the account is created first
 and the mandate after it:
@@ -141,7 +151,8 @@ agent-signer account create --agent agent.json --env-file .env     # a plain cal
 ```
 
 Anyone may make that call: the address commits to the owner's key, so it creates nothing but what the file
-describes. Then the owner's step: `agent-signer permission add --agent agent.json --env-file .env`, first with
+describes. Without a gas wallet, any wallet can send it: `account init-data` prints it as `initCode` (the
+factory's address, then the call). Then the owner's step: `agent-signer permission add --agent agent.json --env-file .env`, first with
 `--dry-run`, on the owner's machine (from the phone too). Until both are done the agent's operations are refused,
 naming the two steps; then `demo` runs as above.
 
@@ -155,7 +166,7 @@ Then pin the address in the config, because the derived address changes as soon 
 ## 8. Check what the chain holds
 
 ```sh
-agent-signer permission show --agent agent.json --env-file .env     # every line: ok
+agent-signer permission show --agent agent.json --env-file .env --check --installed   # exit code 0, every line ok
 agent-signer owner status    --agent agent.json --env-file .env     # the root key, and the recovery state
 ```
 
@@ -174,7 +185,7 @@ that does not.
 - **A recovery key.** Without one, a lost or stolen owner device leaves the agent running until its mandate
   expires and the account frozen after that. The owner creates a cold key file on removable media
   (`key create --keyfile …`), names it as `"recovery"` in the config on their own machine, and installs it
-  with `owner add-recovery`. `owner status` then shows `installed = true`. If the file is later lost, stolen
+  with `owner add-recovery`. `owner status` then shows `installed = true, may take root = true`. If the file is later lost, stolen
   or changes hands, `owner replace-recovery` puts a new key in its place and the old one signs nothing more.
 - **Keep the owner device away from this machine**, and the recovery file away from both.
 - **Rehearse the recovery** once (`docs/RECOVERY_DRILL.md` in agent-keys).
