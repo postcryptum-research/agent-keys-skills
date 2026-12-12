@@ -3,7 +3,7 @@
 Skills that let an AI agent use [agent-keys](https://github.com/postcryptum-research/agent-keys), hardware-held
 keys and on-chain spending limits for AI agents, through its `agent-signer` command-line tool.
 
-Testnet only, as agent-keys itself: Base Sepolia, no real funds.
+Testnet only, as agent-keys itself (Base Sepolia and Sepolia), no real funds.
 
 ## The skills
 

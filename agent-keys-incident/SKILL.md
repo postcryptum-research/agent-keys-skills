@@ -83,7 +83,9 @@ now, replace later.
    ```sh
    agent-signer permission revoke --agent <config> --env-file <.env> --id <permission id>
    ```
-   It prints `revoked permission 0x…: tx 0x… (block …, … gas)`. From that block the agent's key signs nothing
+   Use the config the permission was installed from: when the mandate has venues, the same operation then
+   takes back the allowances their contracts were given, and orders the agent signed stop being honoured by
+   the account. It prints `revoked permission 0x…: tx 0x… (block …, … gas)`. From that block the agent's key signs nothing
    the account accepts. Payments it already authorised through x402 and that have not settled die with it.
    The command is delivered like any operation: by the gas wallet or the bundler named in the `.env` on the
    owner's machine. If that would be a gas wallet whose key was also on the stolen machine, it may be empty by
