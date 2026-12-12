@@ -44,6 +44,14 @@ both values. On a `DIFF` the chain's value is the one in force. It also prints `
 from the file are **not listed**, because the chain keeps no list. A review from a file can therefore show that
 the chain allows less than the file, never that it allows nothing more. Say so.
 
+On a policy divided into parts (agent-keys #251; on the three test networks since 2026-11-28),
+`permission show` also prints `guardian`: the address the owner named to pause one part of this mandate (a
+venue's decoder, the Safe judge), or `none`. A guardian can stop the agent's use of a part and lift its own
+stop; it cannot lift the owner's, widen the mandate or move funds. A `PAUSE module <address>` line names a
+part that is paused now: the agent's new calls through it are refused until it is lifted (the owner lifts any
+pause, the guardian only its own), and the rest of the mandate runs. A venue's pause also voids the orders the
+agent registered there before it, while it holds. Say both. An older policy prints neither line.
+
 A specific guess can be tested, though. Add the entries you wonder about to `policy.allow` in a **copy** of
 the config (`jq '.policy.allow += [{"target": "0x…", "selector": "0x…"}]' agent.json > probe.json`) and
 run `permission show` on the copy: each prints `ok` or `NOT allowed on chain`. Worth doing when the file has
@@ -87,8 +95,8 @@ Selectors you will meet:
 | `0x095ea7b3` | `approve(address,uint256)` |
 | `0x39509351` | `increaseAllowance(address,uint256)` |
 | `0xd09de08a` | `increment()`: the project's demo counter |
-| `0x6a761202` | `Safe.execTransaction`: the account drives that Safe; each inner call is judged by the same mandate |
-| `0x8d80ff0a` | `multiSend`: a batch inside a Safe transaction; every leg must pass the mandate |
+| `0x6a761202` | `Safe.execTransaction`: the account drives that Safe; each inner call is judged by the same mandate. On a divided policy the mandate also pins the judge that reads the Safe transaction (`safeShapes` in the deployments file) |
+| `0x8d80ff0a` | `multiSend`: a batch inside a Safe transaction; every leg must pass the mandate. Read by the same pinned judge on a divided policy |
 | `0x4993d616` | `x402Authorize` on the policy: register an x402 payment |
 | `0xf3ea183e` | `x402Reclaim` on the policy: return an expired, unused payment to the budget |
 
@@ -158,6 +166,11 @@ reader who is not a developer keep to the few that matter.
   mandate binds the agent's key only; whoever takes a machine that also holds the owner's key has no limits
   at all. A `software` key is for tests and never for funds.
 - **Any `DIFF`.** The file and the chain disagree. Quote both values and say which is in force.
+- **A guardian.** Whoever holds the `guardian` address can pause a part of the mandate: a delay or a stop of
+  the agent's work, never a loss of funds. Ask the user whether they know who it is; an address they do not
+  know is worth raising with the owner.
+- **A paused part.** A `PAUSE module` line: the agent cannot use that venue or Safe until it is lifted. Say
+  which part, and that the guardian or the owner lifts it.
 
 Never call a mandate "safe". Say what it bounds and what it leaves open.
 

@@ -99,7 +99,7 @@ cast call 0xCONTRACT "count()(uint256)" --rpc-url "$RPC"
 
 | The last line of the output | What it means | What to do |
 |---|---|---|
-| `AA23 reverted … inner revert 0x3e4983f6…` | `PolicyFailed`: **the mandate refused the call**: a target or function that is not allowed, more than the cap per operation, more than the budget left, a token recipient who is not listed | Tell the user plainly which call was refused. The error does not name the limit: work it out from `permission show` (is the target and function listed? the amount against the cap? the budget left? the token's recipient?) and say that this is your reading. Nothing was spent |
+| `AA23 reverted … inner revert 0x3e4983f6…` | `PolicyFailed`: **the mandate refused the call**: a target or function that is not allowed, more than the cap per operation, more than the budget left, a token recipient who is not listed | Tell the user plainly which call was refused. The error does not name the limit: work it out from `permission show` (is the target and function listed? the amount against the cap? the budget left? the token's recipient? a `PAUSE module` line for the venue's decoder or the Safe judge the call goes through?) and say that this is your reading. A paused part is lifted by the guardian or the owner only: do not retry it. Nothing was spent |
 | `estimating the execution phase (the call itself reverts…)` | the target contract would revert the call: a wrong function, wrong arguments, a condition of that contract. The mandate was not the reason | Fix the call. Conclude nothing about the limits from it |
 | `AA23 reverted … inner revert 0x` (no data after `0x`), and `permission show` reports `NOT INSTALLED` | the account has no such permission: the owner revoked the agent, or the config names a permission that was never installed | Stop and tell the user. Only the owner can install a mandate |
 | anything else | not known in advance | Quote the error as it is. Do not guess a cause |
@@ -113,7 +113,7 @@ the answer is a change of the mandate, and that is the owner's to make.
 These change the account's rights, and belong to the owner (or the recovery key), on the owner's machine, with
 the owner's device in hand:
 
-- `permission add`, `permission rotate`, `permission revoke`
+- `permission add`, `permission rotate`, `permission revoke`, `permission guardian`, `permission pause`
 - everything under `owner` except `owner status`
 - `op send --root`
 - `paymaster sponsor`, `paymaster stake`
