@@ -3,15 +3,15 @@
 Skills that let an AI agent use [agent-keys](https://github.com/postcryptum-research/agent-keys), hardware-held
 keys and on-chain spending limits for AI agents, through its `agent-signer` command-line tool.
 
-Testnet only, as agent-keys itself (Base Sepolia and Sepolia), no real funds.
+Testnet only, as agent-keys itself (Base Sepolia, Sepolia and Arc testnet), no real funds.
 
 ## The skills
 
 | Skill | The user says | What it does |
 |---|---|---|
-| [`agent-wallet`](agent-wallet/SKILL.md) | "send this from the agent's wallet", "give this agent a wallet it cannot lose" | acts on chain within the owner's mandate, reports a refusal instead of working around it; sets a first account up and hands the owner's steps to the owner |
+| [`agent-wallet`](agent-wallet/SKILL.md) | "send this from the agent's wallet", "give this agent a wallet it cannot lose" | acts on chain within the owner's mandate, at its venues too, reports a refusal instead of working around it; sets a first account up and hands the owner's steps to the owner |
 | [`mandate-review`](mandate-review/SKILL.md) | "what can this agent do with my money?" | reads a config and the chain and says it in plain words, with the worst case and the risky entries. Read-only |
-| [`agent-keys-incident`](agent-keys-incident/SKILL.md) | "the laptop was stolen" | works out which key is affected and hands the owner the commands in the right order: revoke, rotate, recover |
+| [`agent-keys-incident`](agent-keys-incident/SKILL.md) | "the laptop was stolen" | works out which key is affected and hands the owner the commands in the right order: revoke, pause, rotate, recover, replace the recovery key |
 | [`pay-x402`](pay-x402/SKILL.md) | "get this from the paid API" | pays an HTTP 402 resource through x402, inside the mandate and inside what the user agreed to |
 
 ## The rules every skill keeps
@@ -40,9 +40,10 @@ export AGENT_CONFIG=/path/to/agent.json
 export AGENT_ENV_FILE=/path/to/.env
 ```
 
-Give the agent permission to run `agent-signer op send`, `x402 fetch`, `x402 reclaim` and the read-only
-commands (`account status`, `permission show`, `owner status`) only. The owner's commands (`permission add`,
-`rotate`, `revoke`, `owner …`, `op send --root`) stay with a person.
+Give the agent permission to run `agent-signer op send`, `op batch`, `order swap`, `order sell`, `order call`,
+`x402 fetch`, `x402 reclaim` and the read-only commands (`account status`, `permission show`, `owner status`)
+only. The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
+`op send --root`) stay with a person.
 
 ## Run on
 
@@ -71,7 +72,9 @@ test/local-chain.sh stop  <out dir>
 ## Staying in step with agent-keys
 
 Each skill names, in its last line, the agent-keys commit it was run with. When the tool changes, the skills
-are run again before that line moves.
+are run again before that line moves. The texts were last checked against agent-keys
+`3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07, without a new run; each skill says so under that
+line.
 
 ## Security, licence, contact
 

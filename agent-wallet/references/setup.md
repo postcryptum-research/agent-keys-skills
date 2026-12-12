@@ -1,6 +1,8 @@
 # First-time setup: an agent account with a hardware-held key
 
-Read this when there is no account yet. Testnet only today (Base Sepolia, chain 84532): no real funds.
+Read this when there is no account yet. Testnet only today: Base Sepolia (84532), Sepolia (11155111) and Arc
+testnet (5042002), no real funds. The examples use Base Sepolia; for another chain, point `deployments` at its
+file.
 
 What you do here: build the tool, create the **agent's** key in this machine's chip, write the config, derive
 the address. What you hand over: every step that needs the **owner's** key or the owner's judgment. They are
@@ -78,6 +80,10 @@ The agent-keys documentation lists the owner devices that have been tested (`doc
   `increment()` on the project's demo counter, and no ETH transfers; `budget` still has to cover the gas of
   the operations the account pays for itself. Every field: `docs/AGENT_CONFIG.md` in agent-keys.
 - Unknown fields are refused, so a typing error in a field name does not pass silently.
+- `"ownerKeyOnly": true` (optional) creates the account from the owner's key alone: its address then follows
+  from the owner's key, the salt and the deployed contracts only, whatever mandates it gets later, and the owner installs the first
+  mandate with their own key (step 7). Without it, the account is created with the file's `policy` already in
+  it, by the agent's first operation.
 
 The `.env` beside it names the RPC and the delivery, and stays out of any repository:
 
@@ -85,6 +91,8 @@ The `.env` beside it names the RPC and the delivery, and stays out of any reposi
 BASE_SEPOLIA_RPC_URL=https://…
 GAS_WALLET_KEYFILE=/path/to/gas.key
 ```
+
+The tool takes the RPC from `BASE_SEPOLIA_RPC_URL`, or from `RPC_URL`, whatever the chain.
 
 `GAS_WALLET_KEYFILE` is a file with the key of a small funded account that submits the operations and pays
 for `account fund`. It has no rights over the agent's account. With `BUNDLER_URL` set, a bundler delivers the
@@ -110,7 +118,9 @@ the owner confirms two things:
 - **The mandate is what they want.** Read it to them in plain words (the mandate-review skill does this), or
   have them read `policy` themselves.
 
-Hand both to the owner and wait for their yes. Do not fund on their behalf before it.
+Hand both to the owner and wait for their yes. Do not fund on their behalf before it. (With `ownerKeyOnly`
+the owner signs the first mandate themselves, so the second check is part of their own install; the first still
+comes before any money goes in.)
 
 ## 7. Fund, and the first operation
 
@@ -121,7 +131,22 @@ agent-signer demo --agent agent.json --env-file .env                            
 
 `account fund` refuses to send to an address that could never be deployed. `demo` increments the project's
 counter, so it needs that call in `allow`; any other allowed call through `op send` deploys the account as
-well. Then pin the address in the config, because the derived address changes as soon as the mandate changes:
+well.
+
+With `ownerKeyOnly`, `demo` does not create the account. After `account fund`, the account is created first
+and the mandate after it:
+
+```sh
+agent-signer account create --agent agent.json --env-file .env     # a plain call of the factory, from the gas wallet
+```
+
+Anyone may make that call: the address commits to the owner's key, so it creates nothing but what the file
+describes. Then the owner's step: `agent-signer permission add --agent agent.json --env-file .env`, first with
+`--dry-run`, on the owner's machine (from the phone too). Until both are done the agent's operations are refused,
+naming the two steps; then `demo` runs as above.
+
+Then pin the address in the config, because the derived address changes as soon as the mandate changes (with
+`ownerKeyOnly` it does not; a config with venues needs the pin all the same):
 
 ```json
 "account": "0x<the address from account status>"
@@ -149,7 +174,8 @@ that does not.
 - **A recovery key.** Without one, a lost or stolen owner device leaves the agent running until its mandate
   expires and the account frozen after that. The owner creates a cold key file on removable media
   (`key create --keyfile …`), names it as `"recovery"` in the config on their own machine, and installs it
-  with `owner add-recovery`. `owner status` then shows `installed = true`.
+  with `owner add-recovery`. `owner status` then shows `installed = true`. If the file is later lost, stolen
+  or changes hands, `owner replace-recovery` puts a new key in its place and the old one signs nothing more.
 - **Keep the owner device away from this machine**, and the recovery file away from both.
 - **Rehearse the recovery** once (`docs/RECOVERY_DRILL.md` in agent-keys).
 - **The mandate ends at `validUntil`.** Renewing it is an owner operation; note the date.

@@ -1,6 +1,6 @@
 ---
 name: mandate-review
-description: Read the mandate of an agent-keys account (the on-chain limits an owner set for an AI agent's wallet) and say in plain words what the agent can do with the owner's money, what the worst case is, and which entries are risky. Use this skill whenever the user asks "what can this agent do", "what can it spend", "is this config safe", "review this mandate / policy / permission / allow-list", wants an `agent-signer` config file (a JSON with `policy`, `allow`, `budget`, `validUntil`, `tokens`) explained or checked before the owner installs it, or wants to know whether the file still matches what the chain enforces. Read-only: it signs nothing and changes nothing.
+description: Read the mandate of an agent-keys account (the on-chain limits an owner set for an AI agent's wallet) and say in plain words what the agent can do with the owner's money, what the worst case is, and which entries are risky. Use this skill whenever the user asks "what can this agent do", "what can it spend", "is this config safe", "review this mandate / policy / permission / allow-list", wants an `agent-signer` config file (a JSON with `policy`, `allow`, `budget`, `validUntil`, `tokens`, `venues`) explained or checked before the owner installs it, wants to know whether the file still matches what the chain enforces, or asks who the guardian is, what a pause, a withdrawn module or a rotation does to the limits. Read-only: it signs nothing and changes nothing.
 ---
 
 # Mandate review
@@ -30,7 +30,7 @@ If the account exists, always read the chain. A file that was edited after the i
 
 All three only read. Run nothing else from `agent-signer` in a review. On a machine that cannot reach the
 agent's chip, the config needs `agentPublicKey` for these to work. For `cast`, take the RPC URL from the
-`.env` without printing the file: `RPC=$(sed -n 's/^BASE_SEPOLIA_RPC_URL=//p' "$AGENT_ENV_FILE")`. Do not
+`.env` without printing the file: `RPC=$(sed -n -e 's/^BASE_SEPOLIA_RPC_URL=//p' -e 's/^RPC_URL=//p' "$AGENT_ENV_FILE" | head -1)`. Do not
 print the config or the `.env`: they can hold secrets.
 
 `account status` also names the chain (say whether it is a test network: the user asked about their money),
@@ -47,13 +47,23 @@ the chain allows less than the file, never that it allows nothing more. Say so.
 On a policy divided into parts (agent-keys #251; on the three test networks since 2026-11-28),
 `permission show` also prints `guardian`: the address the owner named to pause one part of this mandate (a
 venue's decoder, the Safe judge), or `none`. A guardian can stop the agent's use of a part and lift its own
-stop; it cannot lift the owner's, widen the mandate or move funds. A `PAUSE module <address>` line names a
-part that is paused now: the agent's new calls through it are refused until it is lifted (the owner lifts any
-pause, the guardian only its own), and the rest of the mandate runs. A venue's pause also voids the orders the
-agent registered there before it, while it holds. Say both. An older policy prints neither line.
+stop; it cannot lift the owner's, widen the mandate or move funds. The owner names or removes it with
+`permission guardian`; `permission rotate` carries it to the new permission, and `permission add` starts with
+none. A `PAUSE module <address>` line names a part that is paused now, and on the current policy says who
+paused it (`paused by the owner: the guardian cannot lift it`, `paused by the guardian`, or both): the agent's
+new calls through it are refused until it is lifted (the owner lifts any pause, the guardian only its own),
+and the rest of the mandate runs. A venue's pause also voids the orders the agent registered there before it,
+while it holds; a Seaport bid that Seaport has already validated is filled without asking the account again,
+so a pause does not reach it. Say both. An older policy prints neither line.
+
+`permission show` also names the `policy module` the mandate was installed with, followed by `(an older
+AgentPolicy than deployments.agentPolicy)` when it is not the current one, and a `WITHDRAWN` line under it, or
+under a `signer module` line, when the deployments file marks that module as faulty (agent-keys #316; every
+command then prints a `WITHDRAWN:` notice with the reason). The tool refuses the agent's operations under such a
+mandate. The mark is in the tools, not on chain: it does not stop the agent's key used with other software.
 
 A specific guess can be tested, though. Add the entries you wonder about to `policy.allow` in a **copy** of
-the config (`jq '.policy.allow += [{"target": "0x…", "selector": "0x…"}]' agent.json > probe.json`) and
+the config (`jq '.policy.allow += [{"target": "<address>", "selector": "<selector>"}]' agent.json > probe.json`) and
 run `permission show` on the copy: each prints `ok` or `NOT allowed on chain`. Worth doing when the file has
 already shown a `DIFF`: the other functions of an allowed token, ETH to the addresses that appear elsewhere
 in the mandate. Delete the copy afterwards, and report it as a spot check, not as proof.
@@ -72,6 +82,8 @@ in the mandate. Delete the copy afterwards, and report it as a spot check, not a
 | `"x402": true` | the agent may also pay web APIs in this token, from the same budget |
 | `period` | "the budgets renew every N" (seconds; `86400` is a day, from 00:00 UTC). Each budget is then per period, and across a renewal up to twice a budget can go in a short time |
 | `venues` entry | a place where the agent may trade or call past the allow-list. Say it by its `kind`, below |
+| `nativeFace` | on a chain whose gas token is also an ERC-20 (Arc testnet: USDC): "one budget for both": what that token's limit charges counts against `maxValuePerOp` and `budget` too |
+| `tokenIds` entry | "at most N per operation and M in total of id `<id>` at `<contract>`" (ERC-6909). No payee list and no x402: the agent picks who receives |
 
 A venue is read by its `kind`. `permission show` prints one `venue` line for each, with its decoder; the terms
 are in the file:
@@ -81,10 +93,15 @@ are in the file:
 | `cowswap`, `1inch` | "may sign orders that sell `<sellToken>` for `<buyToken>`, never for less than `minBuy` per `perSell`, each living at most `maxLife` seconds". The order is filled later by others; what is bought comes to the account |
 | `uniswap` | "may swap `<sellToken>` for `<buyToken>` at once, never below that price" |
 | `rules` | "may call these functions at `<contract>`": for each function, each argument in order: `"account"` (must be this account), `{"is": v}` (must equal `v`), `{"atMost": v}`, `{"charged": token}` (an amount, counted against that token's limit), `"any"` (the agent picks it) |
+| `seaport` | "may bid at Seaport for one item of the collection `<buyToken>`, paying at most `perSell / minBuy` of `<sellToken>` for it (rounded down), each bid living at most `maxLife` seconds". The item comes to the account. Whoever holds an item of the collection may fill the bid, and where the bid names no item, that holder picks which. `agent-signer` builds no bid: other tooling registers one with the policy |
 
-What a venue sells or charges is counted against the same token limits as transfers. With a venue goes an
-allowance: the owner's install lets the venue's own contract pull the sold token, up to one budget. Read it
-(`cast call <token> "allowance(address,address)(uint256)" <account> <spender>`).
+What a venue sells or charges is counted against the same token limits as transfers, when it is registered,
+filled or not; the charge comes back only when the period turns (a mandate with venues always has a `period`).
+With a venue goes an allowance: the owner's install lets the venue's spender (CoW Swap's vault relayer,
+Seaport's conduit, the router itself for 1inch and Uniswap) pull the sold token, up to one budget, and the
+owner renews it with `permission allowance` when it is used up. Read it
+(`cast call <token> "allowance(address,address)(uint256)" <account> <spender>`). The venue takes tokens
+through this allowance and not through the mandate, so the allowance is what a fault at the venue could cost.
 
 Selectors you will meet:
 
@@ -99,6 +116,7 @@ Selectors you will meet:
 | `0x8d80ff0a` | `multiSend`: a batch inside a Safe transaction; every leg must pass the mandate. Read by the same pinned judge on a divided policy |
 | `0x4993d616` | `x402Authorize` on the policy: register an x402 payment |
 | `0xf3ea183e` | `x402Reclaim` on the policy: return an expired, unused payment to the budget |
+| `0x27ddae76` | `orderRegister` on the policy: register an order, a swap or a call at one of the mandate's `venues` |
 
 ## The worst case
 
@@ -112,13 +130,21 @@ leave before the owner revokes it? Work it out and state it as one sentence with
 - Each token: its budget left, or the balance if smaller, to anyone or to the listed payees.
 - Each venue: the same token budget, sold at the lowest price the mandate allows. A trade does not send the
   token away, it exchanges it at the worst listed price: say what would come back at that price, and that the
-  difference to a fair price is the loss. For `rules`, read every `"any"` argument as the agent's choice.
+  difference to a fair price is the loss. For `rules`, read every `"any"` argument as the agent's choice. For
+  `seaport`, the token budget can go on items at the highest price per item the mandate allows, and the holder
+  who fills a bid that names no item picks which: count the collection's cheapest item as what comes back.
 - With a `period`: the budgets come back at each renewal, so the worst case is per period, every period, until
   the owner revokes. Say it as "N per day", not as a total.
 - How fast: a cap per operation limits one operation, not their number. Nothing in the mandate limits how many
   operations follow each other, so count the whole remaining budget as leaving within minutes.
-- What a revocation does not undo: an allowance the agent granted with `approve` stays valid in the token
-  after the permission is gone, until the owner sets it to zero.
+- What a revocation does not undo: an allowance that already stands in a token (granted under a policy
+  instance from before 2026-11-25, or by the owner) stays valid after the permission is gone, until the owner
+  sets it to zero. The venues' allowances are taken back by `permission revoke`, and for a Seaport bid
+  already validated that is the only thing that stops it.
+- What a rotation does: on the current policy `permission rotate` carries what was spent over to the new
+  permission, so a new mandate does not refill a budget within its period. A rotation off an instance of
+  2026-11-28 or earlier, a change of `period`, or `--no-carry` starts every budget from zero: the whole budget
+  again.
 - Say what the number is today (the balances) and what it becomes when the account is topped up (the budgets).
 - Add what the numbers do not bound: see the flags.
 
@@ -140,12 +166,18 @@ reader who is not a developer keep to the few that matter.
   goes (`receiver`, `to`, `onBehalfOf`, `recipient`, `owner`) should be `"account"`. An `"any"` there lets the
   agent name another address. An `"any"` on an amount that only brings value back (a withdrawal to the
   account) is usual.
-- **`approve` or `increaseAllowance` in `allow`.** The agent can give an address a standing right to pull the
-  token: any address when `payees` is `"anyone"`, only the listed ones otherwise. An approval is charged to
-  the token's limits like a transfer. The spender can then move its allowance wherever it likes, so a spender
-  is worth listing only if the owner would list everyone it pays. Allowances that already exist stay valid
-  whatever the mandate says: read them (`cast call <token> "allowance(address,address)(uint256)" <account>
-  <spender>`) for the spenders you know of, and say that others cannot be ruled out.
+- **`approve` or `increaseAllowance` in `allow`.** On a policy instance from 2026-11-25 on, the agent may grant
+  an allowance only inside an operation that withdraws it again (`op batch --allow`), so none stands after it;
+  within that operation the spender may pull up to the amount: any address when `payees` is `"anyone"`, only
+  the listed ones otherwise. On an older instance the agent can leave a standing right to pull the token. An
+  approval is charged to the token's limits like a transfer. The spender can move what it pulls wherever it
+  likes, so a spender is worth listing only if the owner would list everyone it pays. Allowances that already
+  exist stay valid whatever the mandate says: read them (`cast call <token>
+  "allowance(address,address)(uint256)" <account> <spender>`) for the spenders you know of, and say that others
+  cannot be ruled out.
+- **A Seaport venue.** A bid Seaport has validated is filled without asking the account again, until its end:
+  revoking the mandate does not stop it, taking the allowance back does (`permission revoke` does that). Say
+  how long `maxLife` lets a bid live, and that the filler picks the item when the bid names none.
 - **A function on a contract that is not a token.** The mandate checks which function is called, not its
   arguments. If the function takes a recipient or an amount (a vault's `withdraw`, a router's swap), the agent
   chooses them. Say that the reach of such an entry depends on the contract and that you have not audited it.
@@ -154,10 +186,16 @@ reader who is not a developer keep to the few that matter.
   real limit, and it grows when the account is topped up).
 - **A long window.** `validUntil` months or years away: a mandate that is no longer needed keeps working
   until then unless the owner revokes it.
-- **An older policy module.** `permission show` names the `policy module` the mandate was installed with;
-  compare it with `agentPolicy` in the deployments file the config points to. If it is one of the older
-  entries there (`agentPolicyV…`), earlier instances checked less; say that the owner should move the mandate
-  to the current one with `permission rotate`.
+- **An older policy module.** `permission show` marks it: `(an older AgentPolicy than
+  deployments.agentPolicy)`. Find which in the deployments file the config points to (`agentPolicyV<n>`);
+  agent-keys' `docs/DEPLOYMENTS.md` says what each instance lacks (those before 2026-11-28 have no guardian or
+  pause; those of 2026-11-28 and earlier cannot carry spent amounts over). Say that the owner should move the
+  mandate to the current one with `permission rotate`, and that the rotation off such an instance starts the
+  budgets from zero, this once.
+- **A withdrawn module.** A `WITHDRAWN` line: the tools hold the module faulty, for the reason printed, and
+  refuse the agent's operations under this mandate. The remedy is the owner's `permission rotate` onto a
+  current module. Until then the mandate stays installed on chain: an agent key driven by other software is not
+  stopped by the mark, so if that matters, a pause by the guardian or the owner, or a revocation, is what acts.
 - **No recovery key** (`owner status`: `installed = false`). Not a limit of the agent, and still the first
   thing an owner should know: with the owner key lost, nobody can ever change, cancel or renew this mandate,
   and once it expires the account is frozen with what it holds.
@@ -170,7 +208,7 @@ reader who is not a developer keep to the few that matter.
   the agent's work, never a loss of funds. Ask the user whether they know who it is; an address they do not
   know is worth raising with the owner.
 - **A paused part.** A `PAUSE module` line: the agent cannot use that venue or Safe until it is lifted. Say
-  which part, and that the guardian or the owner lifts it.
+  which part, who paused it, and that the owner lifts any pause and the guardian only its own.
 
 Never call a mandate "safe". Say what it bounds and what it leaves open.
 
@@ -210,16 +248,24 @@ allowances to spenders you were not told about>
 
 ## If the review leads to a change
 
-Changing a mandate is the owner's operation. Do not run `permission add`, `rotate` or `revoke`, even when the
-config on this machine would let you. Prepare the change instead: an edited copy of the config with a new
-`permissionId`, the difference in plain words, and the command for the owner to run on their own machine,
-first with `--dry-run`:
+Changing a mandate is the owner's operation. Do not run `permission add`, `rotate`, `revoke`, `guardian`,
+`pause` or `allowance`, even when the config on this machine would let you. Prepare the change instead: an
+edited copy of the config with a new `permissionId`, the difference in plain words, and the command for the
+owner to run on their own machine, first with `--dry-run`:
 
 ```sh
 agent-signer permission rotate --agent new.json --env-file .env --old-id 0x<current id> --dry-run
 ```
 
+Say what happens to what was spent: the rotation carries it over and prints `spent amounts:  carried over
+from …`, or says why it starts from zero; `--no-carry` starts from zero on purpose, which hands the agent its
+whole budget again. When the new file changes or drops a venue, the command needs `--old-config <the file the
+permission was installed from>` to take back the allowances the new mandate does not keep. A guardian of the
+old permission goes over to the new one. A phone app needs core 0.3.12 (app 0.4.11) or later to show and sign a
+mandate with a Seaport venue.
+
 Never ask for a key, a PIN or a passphrase, and never print one. A review needs none.
 
 ---
 Run with agent-keys at commit `9e5d331ea7706632e5a5651d4180a7ff10b15883`, `agent-signer` 0.1.0.
+Text checked against agent-keys `3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07, not run again since.

@@ -1,6 +1,6 @@
 ---
 name: agent-keys-incident
-description: The runbook for an agent-keys account when a device or a key is lost, stolen or suspected compromised (the machine the AI agent runs on, the owner's device such as a YubiKey or phone, or the cold recovery file). Use this skill whenever the user says a laptop, server, phone or security key that holds an agent-keys key was stolen, lost, wiped, broken or hacked, that an agent is "doing things it should not", that they forgot a PIN or passphrase, or asks how to revoke, stop, rotate or recover an agent-keys agent or account. It works out which key is affected, reads the account's state, and hands the owner the exact commands in the right order. It never runs them itself.
+description: The runbook for an agent-keys account when a device or a key is lost, stolen or suspected compromised (the machine the AI agent runs on, the owner's device such as a YubiKey or phone, or the cold recovery file). Use this skill whenever the user says a laptop, server, phone or security key that holds an agent-keys key was stolen, lost, wiped, broken or hacked, that an agent is "doing things it should not", that they forgot a PIN or passphrase, or asks how to revoke, stop, pause, rotate or recover an agent-keys agent or account, how to replace or remove a recovery key, or what to do about a module of the mandate marked withdrawn. It works out which key is affected, reads the account's state, and hands the owner the exact commands in the right order. It never runs them itself.
 ---
 
 # Incident: a device or a key is lost or stolen
@@ -40,14 +40,22 @@ calls that read the chain.
 These need a config that names the account and an RPC. When the agent's machine is gone, its chip is gone too:
 the config used on the owner's machine must carry `agentPublicKey`, or the commands will try to open a key
 that is not there. If it is missing, read the key from the chain and add it to the config as
-`"agentPublicKey": {"x": "0x…", "y": "0x…"}` (`p256Signer` is in the deployments file; the id is the
-permission id padded with zeros to 32 bytes):
+`"agentPublicKey": {"x": "0x<64 hex>", "y": "0x<64 hex>"}` (`p256Signer` is in the deployments file, or an
+earlier `p256SignerV<n>` there for a permission installed before a redeploy; the id is the permission id padded
+with zeros to 32 bytes):
 
 ```sh
 cast call <p256Signer> "publicKeys(bytes32,address)(uint256,uint256)" <permission id>00000000000000000000000000000000000000000000000000000000 <account> --rpc-url <rpc>
 ```
 
-The tool shortens keys in what it prints; take full values from the config or from the chain.
+The tool prints every key in full, `x` and `y` with a fingerprint, so a key it prints can be compared digit
+for digit with what a device shows (`key show`).
+
+`owner status` reads the current recovery validator only. An account set up before a redeploy may still hold
+a recovery key on an earlier one, where it may still be able to take root: for each
+`p256RecoveryValidatorV<n>` in the deployments file,
+`cast call <its address> "publicKeys(address)(uint256,uint256)" <account> --rpc-url <rpc>` answers with that
+key, or zeros if there is none.
 
 ## First: which key, and does a stranger hold it
 
@@ -83,10 +91,17 @@ now, replace later.
    ```sh
    agent-signer permission revoke --agent <config> --env-file <.env> --id <permission id>
    ```
-   Use the config the permission was installed from: when the mandate has venues, the same operation then
-   takes back the allowances their contracts were given, and orders the agent signed stop being honoured by
-   the account. It prints `revoked permission 0x…: tx 0x… (block …, … gas)`. From that block the agent's key signs nothing
-   the account accepts. Payments it already authorised through x402 and that have not settled die with it.
+   When the mandate has venues, the same operation takes back the allowances their spenders were given, and
+   orders the agent registered stop being honoured by the account. Use the config the permission was installed
+   from, or add `--old-config <that file>` when the config at hand no longer holds the venues' terms. If neither
+   is at hand, revoke anyway: the command never waits for it. It then zeroes the allowance to each venue's
+   spender for the tokens the configs at hand name, and prints the spender and the tokens it looked at; an
+   allowance of any other token is cleared later with the owner key (`approve(spender, 0)`). With a Seaport
+   venue this matters most: a bid Seaport has validated is filled without asking the account until it ends,
+   and only taking the allowance back stops it.
+   It prints `revoked permission <id>: tx <transaction hash> (block <n>, <gas> gas)`. From that block the
+   agent's key signs nothing the account accepts. Payments it already authorised through x402 and that have
+   not settled die with it.
    The command is delivered like any operation: by the gas wallet or the bundler named in the `.env` on the
    owner's machine. If that would be a gas wallet whose key was also on the stolen machine, it may be empty by
    now: use another funded one, or a bundler (`--bundler <url>`).
@@ -99,11 +114,15 @@ now, replace later.
    revocation if this wallet is what delivers it. This tool does not manage that key; do not ask for it.
 4. Later, on the replacement machine: a new agent key in its chip (`key create`), a config with that key and a
    **new** `permissionId`, and the owner installs it with `permission add` (first with `--dry-run`). The
-   account, its address and its funds stay as they are. The new mandate starts with nothing spent.
+   account, its address and its funds stay as they are. `permission add` carries nothing over: the new mandate
+   starts with nothing spent, so its whole budget is available again; say so. It starts with no guardian
+   (`permission guardian` names one).
 
 If the replacement key already exists, `permission rotate --old-id <old id>` does steps 1 and 4 in one
-operation, and keeps the old permission's guardian, if any, for the new one, and its pauses of the parts the
-new mandate keeps, as the owner's. Do not wait for a replacement to revoke.
+operation. It carries what the old permission spent over to the new one on the current policy (it prints
+`spent amounts:  carried over from …`, or why it starts from zero), and keeps the old permission's guardian, if
+any, for the new one, and its pauses of the parts the new mandate keeps, as the owner's. Do not wait for a
+replacement to revoke.
 
 ### A part of the mandate misbehaves (a venue's decoder, the Safe judge), the agent is fine
 
@@ -118,14 +137,34 @@ The guardian the owner named for the mandate (`permission show` prints it) can d
 address: `pause(account, permissionId right-padded to 32 bytes, module, true)` on the policy. The command
 tries the call from the account first and says so when the policy has no guardian (every policy deployed
 before the division of 2026-11-28): then the owner revokes or rotates as below. `permission show` prints a `PAUSE module`
-line while it holds; `--lift` lifts it. The guardian lifts only its own pause, never the owner's. A venue's
-pause also voids, while it holds, the orders the agent registered there before it: the venue cannot settle
-them. If the agent itself is in doubt, a pause is not enough: revoke.
+line while it holds, on the current policy with who paused it; `--lift` lifts it. The guardian lifts only its own pause, never
+the owner's. A venue's pause also voids, while it holds, the orders the agent registered there before it: the
+venue cannot settle them. A Seaport bid that Seaport has already validated does not ask the account again, so
+a pause does not stop it: revoke. If the agent itself is in doubt, a pause is not enough: revoke.
+
+### A module of the mandate is withdrawn
+
+Not a lost key, and no race. When agent-keys finds a module faulty, its deployments file marks it
+`withdrawn`, with a reason. Every command then prints `WITHDRAWN: the <module> <address> is withdrawn:
+<reason>`, `permission show` puts a `WITHDRAWN` line under the policy or signer module, and the tool refuses
+the agent's operations under that mandate before the agent key signs. The remedy is the owner's rotation onto a
+current module, from a config whose `deployments` names it (a rotation off a withdrawn module goes through;
+nothing new is installed on one):
+
+```sh
+agent-signer permission rotate --agent <new config> --env-file <.env> --old-id <permission id> --dry-run
+```
+
+then without `--dry-run`, with `--old-config <old config>` when the venues' terms change. The mark lives in the
+tools, not on chain: it does not stop the agent's key driven by other software. If the reason touches what the
+agent could do meanwhile, a pause acts on chain where the module is a venue's decoder or the Safe judge (above);
+otherwise a revocation does.
 
 ### The agent's key is lost, nobody else has it (a wiped chip, a dead machine)
 
 No hurry: a dead key signs nothing. The owner installs a new one with `permission rotate --old-id <old id>`,
-as in step 4 above. If you cannot rule out that someone has the machine, treat it as stolen.
+as in step 4 above; the spent amounts carry over. If you cannot rule out that someone has the machine, treat it
+as stolen.
 
 ### The owner's device was stolen or lost
 
@@ -137,18 +176,24 @@ its mandate meanwhile.
   ```sh
   agent-signer owner recover --agent <config> --env-file <.env>
   agent-signer owner set-root --agent <config> --env-file <.env> --as-recovery \
-    --validator <p256Validator> --retire <p256Validator> --not-a-phone \
+    --validator <p256Validator> --retire <the root validator before the recovery> --not-a-phone \
     --new-key '<the new owner key, as a config names it>'
   ```
-  `<p256Validator>` is in the deployments file the config points to. The first command makes the recovery key
-  root (`owner status`: `is root now = true`); the second hands root to the new owner key and retires the
-  stolen one, so it signs nothing any more.
+  `<p256Validator>` is the current one in the deployments file the config points to; `--retire` is the
+  `root validator` that `owner status` printed before the recovery (often the same address as `--validator`,
+  which is allowed).
+  The first command makes the recovery key root (`owner status`: `is root now = true`); the second hands root
+  to the new owner key and retires the stolen one, so it signs nothing any more. For a new owner key on a
+  phone, `--to-phone <its label>` (the key `key create --phone` enrolled) takes the place of `--not-a-phone
+  --new-key`.
   Between the two the recovery key is root: do not stop there. The new key has to show that it can sign before
   anything is sent; for a new key on another machine, the tool prints a challenge for `key prove` there
   (`--public-key x,y` instead of `--new-key`). Then `owner status` shows the new root key, and
   `permission show` shows the agent's mandate untouched.
   If the device was **stolen**, this is a race against its lock: start now.
-- **No recovery key is installed.** Say it plainly: there is no move. Nobody can revoke or renew the agent or
+- **No recovery key is installed.** Check the earlier recovery validators first (above): a key there may
+  still take root, but this tool's `owner recover` uses the current validator only, so say so and report it to
+  the agent-keys project. Otherwise say it plainly: there is no move. Nobody can revoke or renew the agent or
   move funds outside the mandate. The agent runs until `validUntil` and the account is frozen after that. If
   the device may still turn up, a found device restores everything. What the agent itself is allowed to move
   is the only way value can still leave: read the mandate for it.
@@ -161,16 +206,30 @@ revokes the agent. The agent's part is bounded by the mandate from the first min
 ### The recovery file was stolen, with its passphrase
 
 Its holder can take root at once: recovery has no delay. Without the passphrase the file is only an encrypted
-blob. The tool has **no command that replaces or removes an installed recovery key** today
-(`owner add-recovery` refuses when one is installed). Say so. What the owner's key can still do is move what
-the account holds to an address the owner controls, with root operations, before the file is used; that is
-the owner's decision. Report the gap to the agent-keys project.
+blob, and replacing it is still right. The owner makes a new recovery key (`key create --keyfile <new file>`,
+on removable media), names it as `"recovery"` in the config on the owner's machine, and runs now:
+
+```sh
+agent-signer owner replace-recovery --agent <config> --env-file <.env>
+```
+
+One owner operation: the new key is installed and the stolen one signs nothing afterwards. By default the new
+key is opened and signs a fresh digest first (a key file asks for its passphrase), so a new key that cannot
+sign is found now; `--skip-key-check` keeps it cold. Afterwards `owner status` shows the new `recovery key:`;
+compare it with `key show --keyfile <new file>`. If the stolen key also sits on an earlier recovery validator
+(above), `owner remove-recovery --earlier <its address>` takes it off there too.
+
+If no new key can be made at once, `owner remove-recovery --leave-no-recovery` takes the stolen one off and
+installs none: from then until `owner add-recovery`, losing the owner key loses the account. Replacing is
+better than removing. If `owner status` already shows `is root now = true` and the owner did not run `owner
+recover`, the file has been used: root is no longer the owner key's, and `replace-recovery` is refused. Say it
+plainly and report it to the agent-keys project.
 
 ### The recovery file or its passphrase is lost, nobody else has it
 
-Nothing is at risk today, and nothing stands behind the owner key any more. For the same reason as above the
-tool cannot install a second recovery key. Tell the owner that losing the owner device now would freeze the
-account, and that the remedy needs the project.
+Nothing is at risk today, and nothing stands behind the owner key any more. No hurry, but no delay either: the
+owner makes a new recovery key and installs it in place of the lost one with `owner replace-recovery`, as
+above. Until then, losing the owner device would freeze the account.
 
 ### A PIN or passphrase is forgotten, the device is at hand
 
@@ -187,3 +246,4 @@ after three wrong tries.
 
 ---
 Run with agent-keys at commit `9e5d331ea7706632e5a5651d4180a7ff10b15883`, `agent-signer` 0.1.0.
+Text checked against agent-keys `3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07, not run again since.
