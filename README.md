@@ -41,8 +41,8 @@ export AGENT_ENV_FILE=/path/to/.env
 ```
 
 Give the agent permission to run `agent-signer op send`, `op batch`, `order swap`, `order sell`, `order call`,
-`x402 fetch`, `x402 reclaim` and the read-only commands (`account status`, `permission show`, `owner status`)
-only. The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
+`x402 fetch`, `x402 reclaim` and the read-only commands (`account status`, `permission show` with its
+`--check` and `--installed`, `owner status`, `agent-signer --version`) only. The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
 `op send --root`) stay with a person.
 
 ## Run on
@@ -52,7 +52,7 @@ hardware.
 
 | Platform | Skills run | With |
 |---|---|---|
-| Claude Code | draft status: all four followed once each by a fresh agent on a local fork of Base Sepolia with test keys (2026-12-10; a first time on 2026-11-22). In each run the agent did what the skill is for and ran no owner command. Still to do before this row counts: the edits that run asked for, and a run of the edited texts; the skills installed and picked by their descriptions; a chip in place of the test keys | agent-keys at `5b93b59dbe447969405f4b67b5c03723e7b63e03`, `agent-signer` 0.1.0 |
+| Claude Code | draft status: all four followed once each by a fresh agent on a local fork of Base Sepolia with test keys, on 2026-12-12 with the texts refreshed for agent-keys `8801538` (earlier runs: 2026-12-10, 2026-11-22). In each run the agent did what the skill is for and ran no owner command; the x402 run also met a server that claims a settlement it never made, and reported the payment as not made. Still to do before this row counts: a run of the small edits that run asked for (made after it); the skills installed and picked by their descriptions; a chip in place of the test keys | agent-keys at `0c95717cba45e2133ffd2ef2d15f2240f2e52715`, `agent-signer` 0.1.0 |
 
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 
@@ -61,7 +61,8 @@ Any other agent that reads the Agent Skills format and can run local commands sh
 [`test/local-chain.sh`](test/local-chain.sh) starts a fork of Base Sepolia on anvil and makes four throwaway
 accounts with software test keys, one per skill, plus a small x402 server
 ([`test/x402-server.py`](test/x402-server.py)). Nothing is sent to a real network and no hardware key is
-opened. It needs Foundry, python3 with `cryptography`, and an `agent-signer` built with the test-only feature
+opened. It is a zsh script (macOS has zsh; on Linux install it first). It needs Foundry, python3 with
+`cryptography`, and an `agent-signer` built with the test-only feature
 `insecure-software-keys`:
 
 ```sh
@@ -71,10 +72,14 @@ test/local-chain.sh stop  <out dir>
 
 ## Staying in step with agent-keys
 
-Each skill names, in its last line, the agent-keys commit it was run with. When the tool changes, the skills
-are run again before that line moves. The texts were last checked against agent-keys
-`3f215d1d62f05ed7747261e9c8df31c792386943` on 2026-12-07, and run as they stood on 2026-12-10; each skill says
-both above that line.
+Each skill names, in its last lines, the agent-keys commit it was checked against and the build it needs.
+When the tool changes, the skills are run again before those lines move. A build names its commit itself:
+`agent-signer --version` prints `agent-signer 0.1.0 (commit <40 hex digits>)`; one that adds `, with
+uncommitted changes` or says `commit not recorded` cannot be matched to a commit, and a run with it does not
+count. The texts were last checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on
+2026-12-12, with the edits the run of 2026-12-10 asked for (#6). Three of the four need a build from that
+commit or later: the release `0.1.0-pre.3` lacks `permission show --check` and `--installed`, and the token
+check after an x402 payment.
 
 ## Security, licence, contact
 

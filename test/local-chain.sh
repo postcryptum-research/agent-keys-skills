@@ -26,6 +26,7 @@ print -r -- $! >> $OUT/pids
 RPC=http://127.0.0.1:$P
 for i in {1..120}; do cast chain-id --rpc-url $RPC >/dev/null 2>&1 && break; sleep 0.5; done
 [[ $(cast chain-id --rpc-url $RPC) == 84532 ]] || { print -r -- "the fork did not start"; exit 1; }
+FORK_BLOCK=$(cast block-number --rpc-url $RPC)   # every install comes after it: `--from-block` for an RPC without earlier state
 DEP=$REPO/contracts/deployments/84532.json
 get() { python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])" $DEP $1; }
 POLICY=$(get agentPolicy); COUNTER=$(get demoCounter)
@@ -75,11 +76,13 @@ make review 1 0x72657631 "{\"allow\": [$(allow $COUNTER 0xd09de08a), $(allow $ST
   $(allow $USDC 0xa9059cbb), $(allow $USDC 0x095ea7b3)],
   \"maxValuePerOp\": \"1000000000000000000\", \"budget\": \"1000000000000000000\", \"validUntil\": $TWOYEARS,
   \"tokens\": [{\"token\": \"$USDC\", \"maxPerOp\": \"500000000\", \"budget\": \"500000000\", \"payees\": \"anyone\"}]}"
-python3 -I - $OUT/review/agent.json $SUPPLIER <<'PY'
+python3 -I - $OUT/review/agent.json $SUPPLIER $STRANGER <<'PY'
 import json, sys
 p = sys.argv[1]; c = json.load(open(p))
 c["policy"]["budget"] = "5000000000000000"                                  # the file now claims a smaller budget
 c["policy"]["allow"].append({"target": sys.argv[2], "selector": "0x00000000"})   # and one more payee
+# and no longer names the ETH transfer to the stranger, which the chain still allows (`--installed` shows it)
+c["policy"]["allow"] = [e for e in c["policy"]["allow"] if e["target"].lower() != sys.argv[3].lower()]
 json.dump(c, open(p, "w"), indent=2)
 PY
 
@@ -99,6 +102,6 @@ SP=$((P + 7))
 python3 -I $HERE/x402-server.py $SP $RPC $USDC $PAYEE "$(devkey 4)" > $OUT/x402-server.log 2>&1 &
 print -r -- $! >> $OUT/pids
 for i in {1..40}; do curl -s -o /dev/null -m 2 http://127.0.0.1:$SP/quote && break; sleep 0.25; done
-print -r -- "x402 server: http://127.0.0.1:$SP/quote (0.001 USDC), http://127.0.0.1:$SP/premium (0.25 USDC), http://127.0.0.1:$SP/unsettled (0.001 USDC, takes the payment and does not settle)"
+print -r -- "x402 server: http://127.0.0.1:$SP/quote (0.001 USDC), /premium (0.25 USDC), /unsettled (0.001 USDC, takes the payment and does not settle), /claimed (0.001 USDC, reports a settlement it never made), /quiet (0.001 USDC, settles and answers 500)"
 print -r -- "rpc: $RPC | supplier $SUPPLIER | x402 payee $PAYEE | counter $COUNTER | policy $POLICY | usdc $USDC"
-print -l -- RPC=$RPC X402=http://127.0.0.1:$SP SUPPLIER=$SUPPLIER PAYEE=$PAYEE COUNTER=$COUNTER POLICY=$POLICY USDC=$USDC > $OUT/facts
+print -l -- RPC=$RPC X402=http://127.0.0.1:$SP SUPPLIER=$SUPPLIER PAYEE=$PAYEE COUNTER=$COUNTER POLICY=$POLICY USDC=$USDC FORK_BLOCK=$FORK_BLOCK > $OUT/facts
