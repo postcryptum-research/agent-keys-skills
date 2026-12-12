@@ -28,8 +28,12 @@ write the command out in full (the real paths, the real permission id, ready to 
 none of your variables), hand it over, and wait for them to report the result. The PIN or passphrase goes into the tool's own prompt; never ask
 for it and never accept it in the chat.
 
+`$AGENT_SIGNER`, `$AGENT_CONFIG` and `$AGENT_ENV_FILE` below are the binary, the config and the `.env`; ask
+the user where they are if they are not set. `"$AGENT_SIGNER" --version` names the build.
+
 What you run yourself only reads: these three, `--help` of a command you are about to hand over, and `cast`
-calls that read the chain.
+calls that read the chain. The dry run of a command you hand over is the owner's too: it is their check of what
+they are about to sign.
 
 ```sh
 "$AGENT_SIGNER" account status  --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"   # address, balances, what delivers
@@ -67,7 +71,8 @@ Ask only what you cannot read:
 
 - which device, and was it **stolen** (someone else holds the chip) or **lost or broken** (nobody does);
 - what else was on it: a copy of the owner's key file or of the recovery file, or the key file of a gas
-  wallet. A machine that also held the owner's key or the recovery file is not "the agent's machine": use the
+  wallet. Look at the config's key kinds first, without printing the keys: `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. If `owner` or
+  `recovery` is a `software` key or a `keyfile`, ask whether that same file was on the stolen machine. A machine that also held the owner's key or the recovery file is not "the agent's machine": use the
   branch for that key as well, and that one first.
 
 Lead with the revocation even while those answers are still out, and add one line: if the owner's key or
@@ -86,13 +91,14 @@ balance from `account status`, each token with
 
 Your answer leads with the command to run now. Right under it, what is at stake, in numbers: with the
 agent's machine it is the budget left and the token budgets left (or the balances, if smaller), to the
-recipients the mandate allows, and nothing more.
+recipients the mandate allows; and the ETH budget left can also leave as gas, paid to whoever delivers the
+agent's operations, the thief included. Nothing more.
 
 Where the chain has no explorer (a local chain or a fork: `account status`'s `node:` line says `on this
 machine`), the account's operations are in the EntryPoint's `UserOperationEvent` logs, by sender:
 
 ```sh
-cast logs --from-block <n> --address <entryPoint> "UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)" "" <account> --rpc-url <rpc>
+cast logs --from-block <the install's block, from `permission show --installed`> --address <entryPoint> "UserOperationEvent(bytes32 indexed userOpHash, address indexed sender, address indexed paymaster, uint256 nonce, bool success, uint256 actualGasCost, uint256 actualGasUsed)" "" <account> --rpc-url <rpc>
 ```
 
 ## The runbook
@@ -132,7 +138,7 @@ now, replace later.
    budget for the account.
 2. You check: `permission show` now prints `on chain: NOT INSTALLED — the config describes nothing the account
    enforces`. Then say what left the account before the revocation: compare the balances and `spent` with
-   your first reading, and look at the account's page on the chain's explorer where there is one.
+   your first reading (the `ep deposit` is still the account's: count it with the balance, not as a loss), and look at the account's page on the chain's explorer where there is one.
 3. If a gas wallet's key file was on that machine: it is an ordinary key in a file, with no mandate over it,
    so everything that account holds is exposed, and that can be more than the agent's budget. It has no rights
    over the agent's account. Whoever holds a copy of that key moves what is left to a new address, after the
@@ -195,9 +201,9 @@ as stolen.
 
 A key file copied off a disk, with its passphrase seen: whoever holds the copy can do all the owner can. It is
 a race, and the owner moves first: root goes to a new owner key now, signed with the current one, so that the
-copy signs nothing afterwards. Hand over `owner set-root` with the new key and `--retire <the current root
-validator>` (its `--help` names the rest; a new validator the account has not used is in the deployments
-file). If the copy was used first and root is no longer the owner's, the branch below with the recovery key
+copy signs nothing afterwards. Hand over `owner set-root` with the new key, `--retire <the current root validator>`
+and the same address as `--validator` (the help: `--retire` "may equal `--validator` to reuse that contract");
+`owner status` prints the current root validator. If the copy was used first and root is no longer the owner's, the branch below with the recovery key
 is what remains.
 
 ### The owner's device was stolen or lost
@@ -280,4 +286,5 @@ after three wrong tries.
 
 ---
 Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
+Run with agent-keys `0c95717cba45e2133ffd2ef2d15f2240f2e52715` on 2026-12-12; the small edits that run asked for are made after it and not run again.
 Needs `agent-signer` built from that commit or later for `permission show --installed`; the rest works with the release `0.1.0-pre.3`.

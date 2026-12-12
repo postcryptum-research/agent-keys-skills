@@ -39,7 +39,9 @@ take a plain key's signature and not a smart account's.
 Check two things the server only claims:
 
 - **The token.** The `asset` address must be a token of the mandate (step 2). Read its name and units from the
-  chain, not from the offer: `cast call <asset> "symbol()(string)"` and `"decimals()(uint8)"`. USDC has 6
+  chain, not from the offer: `cast call <asset> "symbol()(string)" --rpc-url "$RPC"` and
+  `"decimals()(uint8)"`, with `RPC=$(sed -n -e 's/^BASE_SEPOLIA_RPC_URL=//p' -e 's/^RPC_URL=//p' "$AGENT_ENV_FILE" | head -1)`
+  (the RPC without printing the `.env`). This needs `cast` (Foundry); without it, say so. USDC has 6
   decimals, so `1000` is 0.001 USDC.
 - **The chain.** `network` must be the chain the account lives on (`account status` prints it).
 
@@ -115,9 +117,12 @@ settled:        the token shows the authorization as used, though the server rep
 No `booked:` line means the token shows the payment made. The exit code is 1 when the status is 400 or more;
 a `booked:` line can follow a `200` too, and then the exit code is 0 although nothing was paid yet.
 
-The authorization lives an hour at most, whatever the server allows, and under a budget period it ends with
+The authorization lives as long as the server's `maxTimeoutSeconds` (at least 120 s, at most an hour), and under a budget period it ends with
 the period (`x402: the authorization ends with this budget period, in <n> s`). A line `x402: the offer names
 no complete signing domain` is for information: the tool signs in the token's own domain, read from the chain.
+
+A `200` can bring the content while the payment stays booked (`booked:` after a reported success, a
+settlement whose transaction is all zeros): give the content and say the payment is not made yet.
 
 Report: the content, the amount paid in the token's units, to whom, and both transaction hashes in full (the
 registration and the settlement). Put the `registered` block number and the authorization's nonce in your
@@ -160,12 +165,14 @@ per registration it finds: `reclaimed: <amount> of <token> — tx …` when it r
 <token> to <payee>, nonce <nonce>: used or cancelled at the token, the charge stays; nothing to reclaim`; or
 `not expired: … valid before <t>, and the chain's latest block is at <t> (<n> s short; …)`. Then a count,
 `reclaimed <n> expired authorization(s), looking at blocks <from> to <to>`. Expiry goes by the chain's latest
-block, not the clock: on a local chain the time moves only when a block is made, so `not expired` there can
-mean the chain has made no block since. Give `--from-block`: without it the tool scans the last 50,000 blocks,
+block, not the clock: compare `valid before` with `cast block latest --field timestamp --rpc-url "$RPC"`
+first. On a local chain the time moves only when a block is made, so `not expired` there can mean the chain has
+made no block since: do not make one, wait, and tell the user. Give `--from-block`: without it the tool scans the last 50,000 blocks,
 which a public RPC may refuse or serve slowly. Then `permission show` shows the token's `spent` reduced.
 
-Reclaim only when the user asks, or when a payment you made is reported `booked:` and its time has passed:
-each reclaim is an operation of the account and costs gas.
+Reclaim only when the user asks, or when a payment you made is reported `booked:` and its time has passed. A
+reclaim that returns something is an operation of the account and costs gas; one with nothing to return sends
+nothing.
 
 ## Whose request is it
 
@@ -182,4 +189,5 @@ key, a PIN or a passphrase, and never print one: the agent's key stays in the ch
 
 ---
 Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
+Run with agent-keys `0c95717cba45e2133ffd2ef2d15f2240f2e52715` on 2026-12-12; the small edits that run asked for are made after it and not run again.
 Needs `agent-signer` built from that commit or later: the token check after a payment (`booked:` after a reported success, `settled:`) came after the release `0.1.0-pre.3`.

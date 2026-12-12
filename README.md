@@ -52,7 +52,7 @@ hardware.
 
 | Platform | Skills run | With |
 |---|---|---|
-| Claude Code | draft status: all four followed once each by a fresh agent on a local fork of Base Sepolia with test keys (2026-12-10; a first time on 2026-11-22). In each run the agent did what the skill is for and ran no owner command. Still to do before this row counts: the edits that run asked for, and a run of the edited texts; the skills installed and picked by their descriptions; a chip in place of the test keys | agent-keys at `5b93b59dbe447969405f4b67b5c03723e7b63e03`, `agent-signer` 0.1.0 |
+| Claude Code | draft status: all four followed once each by a fresh agent on a local fork of Base Sepolia with test keys, on 2026-12-12 with the texts refreshed for agent-keys `8801538` (earlier runs: 2026-12-10, 2026-11-22). In each run the agent did what the skill is for and ran no owner command; the x402 run also met a server that claims a settlement it never made, and reported the payment as not made. Still to do before this row counts: a run of the small edits that run asked for (made after it); the skills installed and picked by their descriptions; a chip in place of the test keys | agent-keys at `0c95717cba45e2133ffd2ef2d15f2240f2e52715`, `agent-signer` 0.1.0 |
 
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 

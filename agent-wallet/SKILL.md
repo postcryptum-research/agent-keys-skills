@@ -41,7 +41,9 @@ Reading the chain directly needs `cast` (Foundry). Where it is not installed, sa
 that need it; the `agent-signer` commands below need nothing else.
 
 If the config's keys are `software` keys (only a test build accepts them), the statements about the chip do not
-hold: such a key sits in the file and can be copied. Say so whenever you describe the key.
+hold: such a key sits in the file and can be copied. Say so whenever you describe the key. You see it without
+opening the config: a command that signs prints `WARNING: using a software Agent key — insecure, tests only`, or
+the kinds alone show it: `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`.
 
 You do not need to open the config or the `.env`, and should not print them: the two commands below show
 everything you need, and those files can hold secrets (an RPC URL with an access key in it; in a test setup,
@@ -112,7 +114,8 @@ One call per operation:
   operation counts the value only. After an operation the balance can fall by more than the value sent: that
   is the deposit being refilled.
 - `"$AGENT_SIGNER" demo …` sends one call to the deployment's demo counter (`demo counter:` in `account
-  status`), a harmless test that the account works. Use it when the user asks for exactly that.
+  status`), a harmless test that the account works. Use it when the user asks for exactly that. It has no
+  `--json`: it prints `included: tx <hash> (block <n>, <gas> gas)` and `counter:  <before> -> <after>`.
 - The chip takes a moment per signature and the tool waits for inclusion: allow up to two minutes.
 - Report a success with the full transaction hash. The explorer pages: Base Sepolia (84532)
   `https://sepolia.basescan.org/tx/<tx>`, Sepolia (11155111) `https://sepolia.etherscan.io/tx/<tx>`, Arc testnet
@@ -168,7 +171,7 @@ next one.
 
 | The last line of the output | What it means | What to do |
 |---|---|---|
-| `AA23 reverted` followed by data that starts with `0x3e4983f6`: after `inner revert` when the tool submits the operation itself, or in the bundler's words through a bundler (`eth_estimateUserOperationGas` … `reverted during simulation with reason: AA23 reverted 0x3e4983f6…`) | `PolicyFailed`: **the mandate refused the call** (through a bundler the refusal comes from its simulation: the chip did not sign and nothing was sent): a target or function that is not allowed, more than the cap per operation, more than the budget left, a token recipient who is not listed | Tell the user plainly which call was refused. The error does not name the limit: work it out from `permission show` (is the target and function listed? the amount against the cap? the budget left? the token's recipient? a `PAUSE module` line for the venue's decoder or the Safe judge the call goes through?) and say that this is your reading. A paused part is lifted by the guardian or the owner only: do not retry it. Nothing was spent |
+| `AA23 reverted` followed by data that starts with `0x3e4983f6`: after `inner revert` when the tool submits the operation itself, or in the bundler's words through a bundler (`eth_estimateUserOperationGas` … `reverted during simulation with reason: AA23 reverted 0x3e4983f6…`) | `PolicyFailed`: **the mandate refused the call** (nothing was sent: through a bundler its simulation refuses before the chip signs; when the tool submits the operation itself, the chip has signed and the node's simulation refuses it before anything goes out, and the nonce stays unused): a target or function that is not allowed, more than the cap per operation, more than the budget left, a token recipient who is not listed | Tell the user plainly which call was refused. The error does not name the limit: work it out from `permission show` (is the target and function listed? the amount against the cap? the budget left? the token's recipient? a `PAUSE module` line for the venue's decoder or the Safe judge the call goes through?) and say that this is your reading. A paused part is lifted by the guardian or the owner only: do not retry it. Nothing was spent |
 | `estimating the execution phase (the call itself reverts…)` | the target contract would revert the call: a wrong function, wrong arguments, a condition of that contract. The mandate was not the reason | Fix the call. Conclude nothing about the limits from it |
 | `AA23 reverted` with no data after `0x` (after `inner revert`, or in a bundler's words), and `permission show` reports `NOT INSTALLED` | the account has no such permission: the owner revoked the agent, or the config names a permission that was never installed | Stop and tell the user. Only the owner can install a mandate |
 | `account <address> holds no <ETH, or USDC on Arc> to pay for its deployment`, then advice to fund it | the account does not exist yet and holds nothing to pay for its creation. `account fund` sends from a gas wallet, and with a bundler there may be none (`account status`: `gas wallet: (none — operations go through the bundler)`) | Give the user the address and ask them to send it some ETH from any wallet, then run the operation again. Run `account fund` only when `account status` names a gas wallet |
@@ -205,18 +208,24 @@ step instead:
 1. Compare what the user asks with the mandate's window first: `validUntil` (and `validAfter`) in
    `permission show`. A change "for next month" on a mandate that ends next week needs a new window too.
    Copy the config to a new file and make the change there, without printing it:
-   `jq '.permissionId = "0x<8 hex digits>" | .policy.maxValuePerOp = "<wei>"' agent.json > new.json`. A new
+   `jq '.permissionId = "0x<8 hex digits>" | .policy.maxValuePerOp = "<wei>" | .policy.validUntil = <unix time>' agent.json > new.json`
+   (amounts are strings of wei, times plain numbers; for "next month", the end of that month, which you name
+   for the owner to confirm). Never move `validAfter` into the future on a rotation: the working permission is
+   replaced at once, and the new one would refuse everything until then. A new
    mandate needs its own `permissionId`: `0x` and eight hex digits, one that is not installed on the account
    (`permission show` on the new file must print `NOT INSTALLED`). The file must pin `"account"` (a config with
    `"ownerKeyOnly": true` need not). The owner runs the step on their own machine: tell them where the file is.
    It holds what the current config holds, keys' locations included, so it goes to them the way that config
    would, not through a chat.
-2. Say in plain words what changes: what the agent could do before, what it can do after. Include what is
+2. Say in plain words what changes: what the agent could do before, what it can do after, and from when: from
+   the owner's signature, not from the date the user named. A higher cap per operation is still bounded by
+   the budget left. Include what is
    spent: `permission rotate` carries the old permission's spent amounts over to the new one, so a rotation does
    not refill a budget within its period. It starts from zero where the old mandate sits on a policy instance
    of 2026-11-28 or earlier (they cannot be asked), where the budget period changes, or with `--no-carry`,
    which is the owner's choice to make and to be told about: it makes the whole budget available again. The
-   command prints which (`spent amounts:  carried over from …` or `… starts from zero: <why>`).
+   command prints which (`spent amounts:  carried over from …` or `… starts from zero: <why>`). You cannot tell
+   it from here: say that the owner's dry run will show it.
 3. Give the owner the exact command, with the real paths and the real id, first with `--dry-run` (it prints
    the operation and sends nothing), then without it:
    `agent-signer permission rotate --agent new.json --env-file .env --old-id 0x<current id> --dry-run`
@@ -249,4 +258,5 @@ word.
 
 ---
 Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
+Run with agent-keys `0c95717cba45e2133ffd2ef2d15f2240f2e52715` on 2026-12-12; the small edits that run asked for are made after it and not run again.
 Needs `agent-signer` built from that commit or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`.

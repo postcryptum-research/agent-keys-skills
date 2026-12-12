@@ -28,18 +28,21 @@ If the account exists, always read the chain. A file that was edited after the i
 "$AGENT_SIGNER" owner status    --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
 ```
 
-All three only read. Run nothing else from `agent-signer` in a review. They need a build from agent-keys
+All three only read. Run nothing else from `agent-signer` in a review. Read-only `cast` is part of it (`call`,
+`code`, `balance`, `block`, `from-wei`, `sig`); `cast send` never is. The time for the report: `date -u`, or the
+chain's own, `cast block latest --field timestamp`. They need a build from agent-keys
 `master` at `88015388d36fa61cf9808550c439fdddddd5d5da` or later: the release `0.1.0-pre.3` refuses
 `--installed` as an unknown argument (then run `permission show` without it, and say that the list of what the
 chain allows beyond the file could not be read). On a machine that cannot reach the
 agent's chip, the config needs `agentPublicKey` for these to work. For `cast`, take the RPC URL from the
 `.env` without printing the file: `RPC=$(sed -n -e 's/^BASE_SEPOLIA_RPC_URL=//p' -e 's/^RPC_URL=//p' "$AGENT_ENV_FILE" | head -1)`. Do not
-print the config or the `.env`: they can hold secrets. To read the mandate from the file, take only the fields
-that cannot: `jq '{account, permissionId, deployments, ownerPublicKey, agentPublicKey, policy}' "$AGENT_CONFIG"`.
+print the config or the `.env`: they can hold secrets. The keys' kinds, which the flags below need, without
+the keys: `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. To read the mandate from the file, take only the fields that cannot: `jq '{account, permissionId, deployments, ownerPublicKey, agentPublicKey, policy}' "$AGENT_CONFIG"`.
 The key entries (`owner`, `agent`, `recovery`, `secondKey`) are left out on purpose: in a test setup they hold
 the keys themselves.
 
-`account status` also names the chain (say whether it is a test network: the user asked about their money)
+`account status` also names the chain by its id (84532 Base Sepolia, 11155111 Sepolia, 5042002 Arc testnet:
+say whether it is a test network, the user asked about their money)
 and the node that answered: when its `node:` line says `on this machine`, the chain read is a local chain or a
 fork with the network's id, and the report says so. It prints the account's ETH balance, its `ep deposit` (ETH
 already set aside for gas), the `gas wallet` (or `none — operations go through the bundler`) and whether a
@@ -51,7 +54,9 @@ recovery).
 `permission show` prints one line per field: `ok` when chain and file agree, `DIFF` when they do not, with
 both values. On a `DIFF` the chain's value is the one in force. It also prints `spent` (in wei), and for each
 token `chain <n> per operation, <n> budget (spent <n>), x402 on|off / config …`, in the token's smallest units.
-Those lines start from the file, so entries the chain allows and the file does not name are not among them.
+The exit code is 0 whatever they say: count the `DIFF` lines (with `--check` the exit code is 2 when there is
+one). Those lines start from the file, so entries the chain allows and the file does not name are not among
+them.
 `--installed` lists them, read from the transaction that installed the permission, each as
 `DIFF … — on chain, NOT in the config`. If `--installed` ends with an error (an RPC that does not serve the
 chain's earlier state, which the error names with `--from-block`, or an install it cannot read), the list was
@@ -70,7 +75,8 @@ while it holds; a Seaport bid that Seaport has already validated is filled witho
 so a pause does not reach it. Say both. An older policy prints neither line.
 
 `permission show` also names the `policy module` the mandate was installed with, followed by `(an older
-AgentPolicy than deployments.agentPolicy)` when it is not the current one, and a `WITHDRAWN` line under it, or
+AgentPolicy than deployments.agentPolicy)` when it is not the current one (a module printed without that mark
+is the current one, and has every rule this skill names), and a `WITHDRAWN` line under it, or
 under a `signer module` line, when the deployments file marks that module as faulty (agent-keys #316; every
 command then prints a `WITHDRAWN:` notice with the reason). The tool refuses the agent's operations under such a
 mandate. The mark is in the tools, not on chain: it does not stop the agent's key used with other software.
@@ -87,7 +93,10 @@ in the mandate. Delete the copy afterwards, and report it as a spot check, not a
 | Field | Say it as |
 |---|---|
 | `allow` entry, selector `0x00000000` | "may send ETH to `<address>`" (a plain transfer, nothing else) |
-| `allow` entry, another selector | "may call `<function>` on `<contract>`". Name the function: the table below, `cast sig "<signature>"` to confirm a guess off line, or `cast 4byte <selector>` (an online lookup). Say what the contract is if you can tell: the deployments file the config points to names the project's own contracts, `cast call <addr> "symbol()(string)"` names a token, `cast code <addr>` is `0x` for a plain address; say "unknown contract" if you cannot. ETH up to the cap per operation can go along with any allowed call if the contract accepts it |
+| `allow` entry, another selector | "may call `<function>` on `<contract>`". Name the function: the table below, `cast sig "<signature>"` to confirm a guess off line, or `cast 4byte <selector>` (an online lookup). Say what the contract is if you can tell: the deployments file the config points to names the project's own contracts, `cast call <addr> "symbol()(string)"` names a token, `cast code <addr>` is `0x` for a plain address (`0xef0100…` is an EIP-7702 delegation: an ordinary account
+that runs another contract's code); the burn address `0x000000000000000000000000000000000000dEaD` destroys
+what is sent to it; anvil's well-known test accounts have public keys and are never a recipient on a real
+network; say "unknown contract" if you cannot. ETH up to the cap per operation can go along with any allowed call if the contract accepts it |
 | `maxValuePerOp` | "at most N ETH per operation" (`cast from-wei <n>`) |
 | `budget`, `spent` | "N ETH in total, of which M is used". The budget also pays the gas of every operation the account pays for itself, so part of it goes to fees |
 | `validAfter`, `validUntil` | dates in UTC; how many days are left |
@@ -135,7 +144,9 @@ Selectors you will meet:
 ## The worst case
 
 The question behind every review: if the agent's machine were taken over today, what is the most that could
-leave before the owner revokes it? Work it out and state it as one sentence with numbers:
+leave before the owner revokes it? If the owner's key is within reach of that machine (the flag below), lead
+with it: the mandate then bounds nothing, and the answer is everything the account holds. Otherwise work it
+out and state it as one sentence with numbers:
 
 - ETH: the budget left (`budget − spent`), or the account's balance plus its `ep deposit` if that is smaller.
   A `maxValuePerOp` above the budget is no limit of its own: the budget is. It can go to the
@@ -288,4 +299,5 @@ Never ask for a key, a PIN or a passphrase, and never print one. A review needs 
 
 ---
 Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
+Run with agent-keys `0c95717cba45e2133ffd2ef2d15f2240f2e52715` on 2026-12-12; the small edits that run asked for are made after it and not run again.
 Needs `agent-signer` built from that commit or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`.
