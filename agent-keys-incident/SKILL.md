@@ -71,7 +71,8 @@ Ask only what you cannot read:
 
 - which device, and was it **stolen** (someone else holds the chip) or **lost or broken** (nobody does);
 - what else was on it: a copy of the owner's key file or of the recovery file, or the key file of a gas
-  wallet. Look at the config's key kinds first, without printing the keys: `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. If `owner` or
+  wallet. Look at the config's key kinds first, without printing the keys: `account status` prints them
+  (`agent key:`, `owner key:`, `recovery key:`; a build from agent-keys `19d7150` or later), or `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. If `owner` or
   `recovery` is a `software` key or a `keyfile`, ask whether that same file was on the stolen machine. A machine that also held the owner's key or the recovery file is not "the agent's machine": use the
   branch for that key as well, and that one first.
 
@@ -152,8 +153,16 @@ now, replace later.
 If the replacement key already exists, `permission rotate --old-id <old id>` does steps 1 and 4 in one
 operation. It carries what the old permission spent over to the new one on the current policy (it prints
 `spent amounts:  carried over from …`, or why it starts from zero), and keeps the old permission's guardian, if
-any, for the new one, and its pauses of the parts the new mandate keeps, as the owner's. Do not wait for a
-replacement to revoke.
+any, for the new one, and its pauses of the parts the new mandate keeps, as the owner's. With the permission's
+own id as `--old-id` (a config with the new key and the same `permissionId`), the new key takes the same
+permission in place. Do not wait for a replacement to revoke.
+
+**In the post-quantum experiment** (a test build with `hybrid-experimental`; no release has it), the agent
+also has a second key. An ML-DSA-65 key in the Secure Enclave (`secondKey.secureEnclave`) never leaves the
+chip: removing the intruder is enough for it, as for the P-256 key. A hash-based seed sealed to the machine
+(`secondKey.sealed`) is in the program's memory while it signs and can be taken away: the owner replaces it,
+`key second` for a new one, then `permission rotate --old-id <its own id>` with it in the config (agent-keys
+`experimental/hybrid/MIGRATION.md`, "Losing a key").
 
 ### A part of the mandate misbehaves (a venue's decoder, the Safe judge), the agent is fine
 
