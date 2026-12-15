@@ -155,7 +155,10 @@ operation. It carries what the old permission spent over to the new one on the c
 `spent amounts:  carried over from …`, or why it starts from zero), and keeps the old permission's guardian, if
 any, for the new one, and its pauses of the parts the new mandate keeps, as the owner's. With the permission's
 own id as `--old-id` (a config with the new key and the same `permissionId`), the new key takes the same
-permission in place. Do not wait for a replacement to revoke.
+permission in place. Do not wait for a replacement to revoke. The rotation replaces an installed permission, so
+it is run instead of the revoke, not after it: after a revoke it refuses before anything is signed, saying the
+permission "is not installed on this account (revoked, or never added)" and naming `permission add`, and step 4
+is the way (agent-keys #452).
 
 **In the post-quantum experiment** (a test build with `hybrid-experimental`; no release has it), the agent
 also has a second key. An ML-DSA-65 key in the Secure Enclave (`secondKey.secureEnclave`) never leaves the
@@ -203,7 +206,7 @@ otherwise a revocation does.
 ### The agent's key is lost, nobody else has it (a wiped chip, a dead machine)
 
 No hurry: a dead key signs nothing. The owner installs a new one with `permission rotate --old-id <old id>`,
-as in step 4 above; the spent amounts carry over. If you cannot rule out that someone has the machine, treat it
+as in the paragraph after step 4 (the key is still installed, so the rotation applies); the spent amounts carry over. If you cannot rule out that someone has the machine, treat it
 as stolen.
 
 ### A copy of the owner's key was taken, and the owner still holds it
