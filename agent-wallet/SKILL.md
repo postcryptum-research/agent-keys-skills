@@ -42,8 +42,10 @@ that need it; the `agent-signer` commands below need nothing else.
 
 If the config's keys are `software` keys (only a test build accepts them), the statements about the chip do not
 hold: such a key sits in the file and can be copied. Say so whenever you describe the key. You see it without
-opening the config: a command that signs prints `WARNING: using a software Agent key — insecure, tests only`, or
-the kinds alone show it: `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`.
+opening the config: `account status` prints each key's kind (`agent key:`, `owner key:`, and `recovery key:`
+when there is one; a build from agent-keys `19d7150` or later), a command that signs prints `WARNING: using a
+software Agent key — insecure, tests only`, or the kinds alone show it:
+`jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`.
 
 You do not need to open the config or the `.env`, and should not print them: the two commands below show
 everything you need, and those files can hold secrets (an RPC URL with an access key in it; in a test setup,

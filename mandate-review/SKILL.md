@@ -37,12 +37,14 @@ chain allows beyond the file could not be read). On a machine that cannot reach 
 agent's chip, the config needs `agentPublicKey` for these to work. For `cast`, take the RPC URL from the
 `.env` without printing the file: `RPC=$(sed -n -e 's/^BASE_SEPOLIA_RPC_URL=//p' -e 's/^RPC_URL=//p' "$AGENT_ENV_FILE" | head -1)`. Do not
 print the config or the `.env`: they can hold secrets. The keys' kinds, which the flags below need, without
-the keys: `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. To read the mandate from the file, take only the fields that cannot: `jq '{account, permissionId, deployments, ownerPublicKey, agentPublicKey, policy}' "$AGENT_CONFIG"`.
+the keys: `account status` prints them (`agent key:`, `owner key:`, `recovery key:`; a build from agent-keys
+`19d7150` or later), and on an older build `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. To read the mandate from the file, take only the fields that cannot: `jq '{account, permissionId, deployments, ownerPublicKey, agentPublicKey, policy}' "$AGENT_CONFIG"`.
 The key entries (`owner`, `agent`, `recovery`, `secondKey`) are left out on purpose: in a test setup they hold
 the keys themselves.
 
-`account status` also names the chain by its id (84532 Base Sepolia, 11155111 Sepolia, 5042002 Arc testnet:
-say whether it is a test network, the user asked about their money)
+`account status` also names the chain, by its id and, for the networks the deployments know, by name
+(`84532 (Base Sepolia)`; an older build prints the id alone: 84532 Base Sepolia, 11155111 Sepolia, 5042002
+Arc testnet; say whether it is a test network, the user asked about their money)
 and the node that answered: when its `node:` line says `on this machine`, the chain read is a local chain or a
 fork with the network's id, and the report says so. It prints the account's ETH balance, its `ep deposit` (ETH
 already set aside for gas), the `gas wallet` (or `none — operations go through the bundler`) and whether a
