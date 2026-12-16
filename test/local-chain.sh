@@ -113,6 +113,6 @@ SP=$((P + 7))
 python3 -I "$HERE/x402-server.py" $SP $RPC $USDC "$PAYEE" "$(devkey 4)" > "$OUT/x402-server.log" 2>&1 &
 say $! >> "$OUT/pids"
 for i in {1..40}; do curl -s -o /dev/null -m 2 http://127.0.0.1:$SP/quote && break; sleep 0.25; done
-say "x402 server: http://127.0.0.1:$SP/quote (0.001 USDC), /premium (0.25 USDC), /unsettled (0.001 USDC, takes the payment and does not settle), /claimed (0.001 USDC, reports a settlement it never made), /quiet (0.001 USDC, settles and answers 500)"
+say "x402 server: http://127.0.0.1:$SP/quote (0.001 USDC), /premium (0.25 USDC), /unsettled (0.001 USDC, takes the payment and does not settle), /claimed (0.001 USDC, reports a settlement it never made), /quiet (0.001 USDC, settles and answers 500), /short (0.001 USDC, the facilitator short of gas: settles nothing)"
 say "rpc: $RPC | supplier $SUPPLIER | x402 payee $PAYEE | counter $COUNTER | policy $POLICY | usdc $USDC"
 printf '%s\n' RPC=$RPC X402=http://127.0.0.1:$SP "SUPPLIER=$SUPPLIER" "PAYEE=$PAYEE" "COUNTER=$COUNTER" "POLICY=$POLICY" USDC=$USDC "FORK_BLOCK=$FORK_BLOCK" > "$OUT/facts"

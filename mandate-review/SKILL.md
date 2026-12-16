@@ -1,13 +1,13 @@
 ---
 name: mandate-review
-description: Read the mandate of an agent-keys account (the on-chain limits an owner set for an AI agent's wallet) and say in plain words what the agent can do with the owner's money, what the worst case is, and which entries are risky. Use this skill whenever the user asks "what can this agent do", "what can it spend", "is this config safe", "review this mandate / policy / permission / allow-list", wants an `agent-signer` config file (a JSON with `policy`, `allow`, `budget`, `validUntil`, `tokens`, `venues`) explained or checked before the owner installs it, wants to know whether the file still matches what the chain enforces, or asks who the guardian is, what a pause, a withdrawn module or a rotation does to the limits. Read-only: it signs nothing and changes nothing.
+description: Read the mandate of an agent-keys account (the on-chain limits an owner set for an AI agent's wallet) and say in plain words what the agent can do with the owner's money, what the worst case is, and which entries are risky. Use this skill whenever the user asks "what can this agent do", "what can it spend", "is this config safe", "review this mandate / policy / permission / allow-list", wants an `agent-signer` config file (a JSON with `policy`, `allow`, `budget`, `validUntil`, `tokens`, `venues`) explained or checked before the owner installs it, wants to know whether the file still matches what the chain enforces, asks which entries the agent never uses, how much of a budget is left in this period or over the mandate's life, how to narrow a mandate to what the agent does, or who the guardian is, what a pause, a withdrawn module or a rotation does to the limits. Read-only: it signs nothing and changes nothing.
 ---
 
 # Mandate review
 
 A mandate is the set of limits the owner of an agent-keys account wrote on chain for the agent's key: which
-contracts and functions it may call, how much value per operation, a total budget, a time window and
-per-token limits. The account refuses everything outside it.
+contracts and functions it may call, how much value per operation, a budget (in all or per period), a
+time window and per-token limits. The account refuses everything outside it.
 
 The person asking is usually the owner, and often not a developer. They want to know what they have exposed.
 Answer that, in their units (ETH, USDC, dates), and say what you could not check.
@@ -23,12 +23,14 @@ are two different reviews, and the report must say which one it is:
 If the account exists, always read the chain. A file that was edited after the install proves nothing.
 
 ```sh
-"$AGENT_SIGNER" permission show --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE" --installed
-"$AGENT_SIGNER" account status  --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
-"$AGENT_SIGNER" owner status    --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
+"$AGENT_SIGNER" permission show   --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE" --installed
+"$AGENT_SIGNER" account status    --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
+"$AGENT_SIGNER" owner status      --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
+"$AGENT_SIGNER" permission review --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
+"$AGENT_SIGNER" permission spent  --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
 ```
 
-All three only read. Run nothing else from `agent-signer` in a review. Read-only `cast` is part of it (`call`,
+All five only read. Run nothing else from `agent-signer` in a review. Read-only `cast` is part of it (`call`,
 `code`, `balance`, `block`, `from-wei`, `sig`); `cast send` never is. The time for the report: `date -u`, or the
 chain's own, `cast block latest --field timestamp`. They need a build from agent-keys
 `master` at `88015388d36fa61cf9808550c439fdddddd5d5da` or later: the release `0.1.0-pre.3` refuses
@@ -89,6 +91,18 @@ about to `policy.allow` in a **copy** of the config (`jq '.policy.allow += [{"ta
 `DIFF allow … — in the config, NOT allowed on chain`. Worth doing when the file has
 already shown a `DIFF`: the other functions of an allowed token, ETH to the addresses that appear elsewhere
 in the mandate. Delete the copy afterwards, and report it as a spot check, not as proof.
+
+`permission review` holds the mandate to what the agent did under it since its last install: each allow
+entry, token, payee and venue is `used` (how often, and when last) or `UNUSED`, and a token without a payee
+list is `OPEN`, with the addresses it went to. Each token line gives the most it moved in one operation and in
+one window, against its cap and budget. Its `bound:` line is the most the mandate can still give until
+`validUntil`. It reads the operations from the chain's logs: on a public RPC that can take a minute, and an
+RPC that does not serve logs that far back is an error that names `--from-block`. Under thirty days of
+operations it prints a `caution:` line: an action the agent takes now and then (a monthly payment) may not be
+among them, so an `UNUSED` entry there is not proof that it is never needed. `permission spent` says how much
+of each budget the current window has used (`spent N of M (P%); at most X more`) and the same `bound:`. Both
+need a build from agent-keys `d8c52ee` or later, and the `bound:` lines `1be49b8` or later; an older build
+refuses them as unknown commands: then say that what the agent used could not be read.
 
 ## Turning the fields into plain words
 
@@ -162,7 +176,10 @@ out and state it as one sentence with numbers:
   `seaport`, the token budget can go on items at the highest price per item the mandate allows, and the holder
   who fills a bid that names no item picks which: count the collection's cheapest item as what comes back.
 - With a `period`: the budgets come back at each renewal, so the worst case is per period, every period, until
-  the owner revokes. Say it as "N per day", not as a total.
+  the owner revokes. Say it as "N per day", and beside it the total that `validUntil` bounds: one budget in each
+  window left, the current one included, less what this window spent. `permission spent` prints it (`bound: N
+  window(s) left until validUntil …`, and `at most X more` for each budget); a mandate of a day in windows of an
+  hour gives at most 24 budgets, 25 if it starts mid-window.
 - How fast: a cap per operation limits one operation, not their number. Nothing in the mandate limits how many
   operations follow each other, so count the whole remaining budget as leaving within minutes.
 - What a revocation does not undo: an allowance that already stands in a token (granted under a policy
@@ -186,7 +203,11 @@ reader who is not a developer keep to the few that matter.
 - **ETH may go to an address the owner does not control.** A `0x00000000` entry is only as safe as its target.
   Ask whose address it is if the file does not say.
 - **A token with `"payees": "anyone"`.** The limit bounds the amount, and the agent picks the recipient. x402
-  needs this; a mandate that only pays known parties should list them.
+  needs this; a mandate that only pays known parties should list them. `permission review` prints who the token
+  went to (`OPEN payees …: it went to …`): those are the list to propose.
+- **Entries the agent never uses.** `permission review` marks them `UNUSED`. Each is a right anyone probing the
+  agent can read on chain, and of no use to the owner. The narrower alternative is the mandate without them
+  (below). Over less than thirty days of operations, say that a rare action may look unused.
 - **A venue's lowest price far from the market.** `minBuy` per `perSell` is the floor the owner accepted. If
   it is far under today's price, the agent may sell the whole budget at that floor. Compare it with a price
   you can read, and say the gap.
@@ -282,7 +303,12 @@ install; the code of the contracts allowed; allowances to spenders you were not 
 Changing a mandate is the owner's operation. Do not run `permission add`, `rotate`, `revoke`, `guardian`,
 `pause` or `allowance`, even when the config on this machine would let you. Prepare the change instead: an
 edited copy of the config with a new `permissionId`, the difference in plain words, and the command for the
-owner to run on their own machine, first with `--dry-run`:
+owner to run on their own machine, first with `--dry-run`. To narrow the mandate to what the agent uses,
+`permission review --out <new file>` writes that copy (add `--close-payees` to close an open payee list to the
+addresses paid). It writes only a new file, and only from a config that is the mandate on chain; it keeps the
+`permissionId`, caps, budgets and the window, so the owner installs it in place, with what was spent kept:
+`permission rotate --agent <new file> --old-id <the same id>`. Once the agent has registered an order at a
+venue it keeps every token, since it cannot read which token an order is charged to.
 
 ```sh
 agent-signer permission rotate --agent new.json --env-file .env --old-id 0x<current id> --dry-run
@@ -298,6 +324,5 @@ mandate with a Seaport venue.
 Never ask for a key, a PIN or a passphrase, and never print one. A review needs none.
 
 ---
-Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
-Run with agent-keys `0c95717cba45e2133ffd2ef2d15f2240f2e52715` on 2026-12-12; the small edits that run asked for are made after it and not run again.
-Needs `agent-signer` built from agent-keys `8801538` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission review` and `permission spent`.
+Needs `agent-signer` built from agent-keys `1be49b8` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, `permission review` or `permission spent`.

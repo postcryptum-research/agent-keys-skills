@@ -31,7 +31,7 @@ for it and never accept it in the chat.
 `$AGENT_SIGNER`, `$AGENT_CONFIG` and `$AGENT_ENV_FILE` below are the binary, the config and the `.env`; ask
 the user where they are if they are not set. `"$AGENT_SIGNER" --version` names the build.
 
-What you run yourself only reads: these three, `--help` of a command you are about to hand over, and `cast`
+What you run yourself only reads: these, `--help` of a command you are about to hand over, and `cast`
 calls that read the chain. The dry run of a command you hand over is the owner's too: it is their check of what
 they are about to sign.
 
@@ -39,7 +39,13 @@ they are about to sign.
 "$AGENT_SIGNER" account status  --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"   # address, balances, what delivers
 "$AGENT_SIGNER" permission show --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE" --installed   # the mandate, what is spent, what the chain allows beyond the file
 "$AGENT_SIGNER" owner status    --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"   # the root key; is a recovery key installed
+"$AGENT_SIGNER" permission spent --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"   # each budget's share this window, and the most the mandate can still give
 ```
+
+With a build from agent-keys `1be49b8` or later, `permission spent` gives the numbers of what is at stake
+directly: `spent N of M; at most X more` for each budget, and a `bound:` line, the most the mandate can still
+give until `validUntil`. `permission review` (read-only too) lists what the agent did under the permission since
+its install, each entry with how often and when it was last used: a use after the loss is the thief's.
 
 `--installed` needs a build from agent-keys `master` at `88015388d36fa61cf9808550c439fdddddd5d5da` or later;
 with an older one, run `permission show` without it and say that what the chain allows beyond the file could
@@ -299,6 +305,5 @@ after three wrong tries.
 - Name what is still open: a replacement agent key, a new recovery key, a mandate that expires on `<date>`.
 
 ---
-Text checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on 2026-12-12, with the edits the run of 2026-12-10 asked for.
-Run with agent-keys `0c95717cba45e2133ffd2ef2d15f2240f2e52715` on 2026-12-12; the small edits that run asked for are made after it and not run again.
-Needs `agent-signer` built from agent-keys `8801538` or later for `permission show --installed`; the rest works with the release `0.1.0-pre.3`.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`.
+Needs `agent-signer` built from agent-keys `8801538` or later for `permission show --installed`, `1be49b8` or later for `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`.
