@@ -6,8 +6,8 @@ description: Read the mandate of an agent-keys account (the on-chain limits an o
 # Mandate review
 
 A mandate is the set of limits the owner of an agent-keys account wrote on chain for the agent's key: which
-contracts and functions it may call, how much value per operation, a total budget, a time window and
-per-token limits. The account refuses everything outside it.
+contracts and functions it may call, how much value per operation, a budget (in all or per period), a
+time window and per-token limits. The account refuses everything outside it.
 
 The person asking is usually the owner, and often not a developer. They want to know what they have exposed.
 Answer that, in their units (ETH, USDC, dates), and say what you could not check.
