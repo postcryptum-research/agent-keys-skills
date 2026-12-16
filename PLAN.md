@@ -1,9 +1,10 @@
 # agent-keys-skills: plan
 
-Status: the first batch is written, reviewed and merged (2026-12-12), and run three times by fresh agents on a
-local trial ground (2026-11-22, 2026-12-10, 2026-12-12). The texts were last checked against agent-keys
-`88015388d36fa61cf9808550c439fdddddd5d5da`; the small edits the last run asked for are not run again. The
-repository stays private until the steps listed in the README's run row are done.
+Status: the first batch is written, reviewed and merged, and run four times by fresh agents on a local trial
+ground (2026-11-22, 2026-12-10, 2026-12-12, 2026-12-16). On 2026-12-16 the texts were checked against agent-keys
+`5f87e26b04b4b2edb98821e2a90abfd59b9389d9`, each skill was picked by its description in Claude Code, and
+agent-wallet ran with keys in the Apple Secure Enclave. The repository is public since 2026-12-16, and the
+one-line install was run from GitHub that day.
 
 ## What this repository is for
 
