@@ -24,12 +24,19 @@ Testnet only, as agent-keys itself (Base Sepolia, Sepolia and Arc testnet), no r
 
 ## Install
 
-A skill is a folder with a `SKILL.md`. Copy the folders you want into the place your agent reads skills from.
-For Claude Code:
+In Claude Code (2.1.275 or later), all four in one step:
+
+```
+/plugin install agent-keys --marketplace postcryptum-research/agent-keys-skills
+```
+
+Later, `claude plugin update agent-keys@postcryptum-research` takes a newer version. In any other agent
+that reads the Agent Skills format, a skill is a folder with a `SKILL.md`: copy the folders you want into the
+place the agent reads skills from, for instance per project:
 
 ```sh
 git clone https://github.com/postcryptum-research/agent-keys-skills
-mkdir -p .claude/skills && cp -r agent-keys-skills/agent-wallet .claude/skills/     # per project
+mkdir -p .claude/skills && cp -r agent-keys-skills/agent-wallet .claude/skills/
 ```
 
 Then tell the agent where the tool and the account are (the skills read these three):
@@ -42,8 +49,15 @@ export AGENT_ENV_FILE=/path/to/.env
 
 Give the agent permission to run `agent-signer op send`, `op batch`, `order swap`, `order sell`, `order call`,
 `x402 fetch`, `x402 reclaim` and the read-only commands (`account status`, `permission show` with its
-`--check` and `--installed`, `owner status`, `agent-signer --version`) only. The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
+`--check` and `--installed`, `permission review`, `permission spent`, `owner status`, `agent-signer
+--version`) only. The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
 `op send --root`) stay with a person.
+
+With Claude Code's sandbox on, a key in the Apple Secure Enclave cannot be reached from inside it: the tool says
+`no Secure Enclave on this Mac`. Let the tool out of the sandbox by its full path, in the settings' `sandbox`
+block: `"excludedCommands": ["/full/path/to/agent-signer *"]`. An exclusion matches the whole command as written, so
+the agent then calls the tool by that path, with nothing chained to it; the skills tell it to when `"$AGENT_SIGNER"` meets that error.
+Everything else stays in the sandbox.
 
 ## Run on
 
@@ -52,7 +66,7 @@ hardware.
 
 | Platform | Skills run | With |
 |---|---|---|
-| Claude Code | draft status: all four followed once each by a fresh agent on a local fork of Base Sepolia with test keys, on 2026-12-12 with the texts refreshed for agent-keys `8801538` (earlier runs: 2026-12-10, 2026-11-22). In each run the agent did what the skill is for and ran no owner command; the x402 run also met a server that claims a settlement it never made, and reported the payment as not made. Still to do before this row counts: a run of the small edits that run asked for (made after it); the skills installed and picked by their descriptions; a chip in place of the test keys | agent-keys at `0c95717cba45e2133ffd2ef2d15f2240f2e52715`, `agent-signer` 0.1.0 |
+| Claude Code 2.1.348 | all four on 2026-12-16 UTC, with the texts refreshed for agent-keys `5f87e26`: installed in `.claude/skills` and each picked by its description from a plain request that named no skill, in a fresh headless session with Claude Code's sandbox on, on a local fork of Base Sepolia with software test keys. Each did what the skill is for and ran no owner command; the x402 run met a server that claims a settlement it never made and a facilitator short of gas, and reported neither payment as made. agent-wallet also with the agent's and the owner's keys in the Apple Secure Enclave, both outside the sandbox and inside it with the tool let out by its full path: in the second, the agent met the sandbox's `no Secure Enclave` error and recovered as the skill says; each time both operations were signed by the chip and included. Earlier runs: 2026-12-12, 2026-12-10, 2026-11-22 | agent-keys at `5f87e26b04b4b2edb98821e2a90abfd59b9389d9`, `agent-signer` 0.1.0 |
 
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 
@@ -85,5 +99,5 @@ check after an x402 payment.
 
 - Reporting a security problem: as for agent-keys, see its
   [`SECURITY.md`](https://github.com/postcryptum-research/agent-keys/blob/master/SECURITY.md).
-- Licence: to follow agent-keys.
+- Licence: MIT ([`LICENSE`](LICENSE)), as agent-keys.
 - [postcryptum.io](https://postcryptum.io) · [@PostCryptumHQ on X](https://x.com/PostCryptumHQ)

@@ -54,8 +54,11 @@ tested hardware.
 Short enough to read whole: one line saying what this is, the platforms it was run on, the install step as a
 sentence to paste into the agent, a table of the skills, and a footer (contributing, security, licence, contacts).
 
-## Open
+## Decided (2026-12-16)
 
-- The licence (to follow agent-keys).
-- The install sentence.
-- Who reviews a new skill before it is listed.
+- The licence: MIT, following agent-keys (`LICENSE`).
+- The install: in Claude Code, `/plugin install agent-keys --marketplace postcryptum-research/agent-keys-skills`
+  (the plugin manifest in `.claude-plugin/` lists the four folders where they are); in any other agent,
+  the folders copied into its skills directory.
+- A new or changed skill is listed once a maintainer of agent-keys has approved it and its run is recorded
+  in the README's "Run on" table.
