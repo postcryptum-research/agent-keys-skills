@@ -35,7 +35,8 @@ Read from the environment:
 Nothing sets these three for you: if they are not in the environment, ask the user where the binary, the
 config and the `.env` are. If there is no account yet, the first-time setup is in
 [references/setup.md](references/setup.md). `"$AGENT_SIGNER" --version` names the build
-(`agent-signer 0.1.0 (commit <40 hex digits>)`); quote it when you report what you ran.
+(`agent-signer 0.1.0-pre.4 (commit <40 hex digits>)` for the release, `agent-signer 0.1.0 (commit <40 hex digits>)`
+for a build from source); quote it when you report what you ran.
 
 Reading the chain directly needs `cast` (Foundry). Where it is not installed, say so and leave out the reads
 that need it; the `agent-signer` commands below need nothing else.

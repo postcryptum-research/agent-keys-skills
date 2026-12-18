@@ -93,7 +93,8 @@ test/local-chain.sh stop  <out dir>
 
 Each skill names, in its last lines, the agent-keys commit it was checked against and the build it needs.
 When the tool changes, the skills are run again before those lines move. A build names its commit itself:
-`agent-signer --version` prints `agent-signer 0.1.0 (commit <40 hex digits>)`; one that adds `, with
+`agent-signer --version` prints `agent-signer 0.1.0-pre.4 (commit <40 hex digits>)` for the release from
+crates.io and `agent-signer 0.1.0 (commit <40 hex digits>)` for a build from source; one that adds `, with
 uncommitted changes` or says `commit not recorded` cannot be matched to a commit, and a run with it does not
 count. The texts were last checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on
 2026-12-12, with the edits the run of 2026-12-10 asked for (#6). Three of the four need what the release
