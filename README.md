@@ -68,6 +68,11 @@ hardware.
 |---|---|---|
 | Claude Code 2.1.348 | all four on 2026-12-16 UTC, with the texts refreshed for agent-keys `5f87e26`: installed in `.claude/skills` and each picked by its description from a plain request that named no skill, in a fresh headless session with Claude Code's sandbox on, on a local fork of Base Sepolia with software test keys. Each did what the skill is for and ran no owner command; the x402 run met a server that claims a settlement it never made and a facilitator short of gas, and reported neither payment as made. agent-wallet also with the agent's and the owner's keys in the Apple Secure Enclave, both outside the sandbox and inside it with the tool let out by its full path: in the second, the agent met the sandbox's `no Secure Enclave` error and recovered as the skill says; each time both operations were signed by the chip and included. Earlier runs: 2026-12-12, 2026-12-10, 2026-11-22 | agent-keys at `5f87e26b04b4b2edb98821e2a90abfd59b9389d9`, `agent-signer` 0.1.0 |
 
+Since that run the texts differ only in what came with the release `0.1.0-pre.4` (tagged 2026-12-18 UTC), and
+these changes were not run again: the install and requirement lines name that release, the plugin carries its
+number as `version`, and the skills say how to read `spent up to` and the `not read:` and `carried:` lines of
+`permission spent`.
+
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 
 ## Trying the skills on a local chain
@@ -88,12 +93,13 @@ test/local-chain.sh stop  <out dir>
 
 Each skill names, in its last lines, the agent-keys commit it was checked against and the build it needs.
 When the tool changes, the skills are run again before those lines move. A build names its commit itself:
-`agent-signer --version` prints `agent-signer 0.1.0 (commit <40 hex digits>)`; one that adds `, with
+`agent-signer --version` prints `agent-signer 0.1.0-pre.4 (commit <40 hex digits>)` for the release from
+crates.io and `agent-signer 0.1.0 (commit <40 hex digits>)` for a build from source; one that adds `, with
 uncommitted changes` or says `commit not recorded` cannot be matched to a commit, and a run with it does not
 count. The texts were last checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on
-2026-12-12, with the edits the run of 2026-12-10 asked for (#6). Three of the four need a build from that
-commit or later: the release `0.1.0-pre.3` lacks `permission show --check` and `--installed`, and the token
-check after an x402 payment.
+2026-12-12, with the edits the run of 2026-12-10 asked for (#6). Three of the four need what the release
+`0.1.0-pre.3` lacks, `permission show --check` and `--installed`, and the token check after an x402 payment:
+the release `0.1.0-pre.4` or later has them.
 
 ## Security, licence, contact
 

@@ -35,7 +35,8 @@ Read from the environment:
 Nothing sets these three for you: if they are not in the environment, ask the user where the binary, the
 config and the `.env` are. If there is no account yet, the first-time setup is in
 [references/setup.md](references/setup.md). `"$AGENT_SIGNER" --version` names the build
-(`agent-signer 0.1.0 (commit <40 hex digits>)`); quote it when you report what you ran.
+(`agent-signer 0.1.0-pre.4 (commit <40 hex digits>)` for the release, `agent-signer 0.1.0 (commit <40 hex digits>)`
+for a build from source); quote it when you report what you ran.
 
 Reading the chain directly needs `cast` (Foundry). Where it is not installed, say so and leave out the reads
 that need it; the `agent-signer` commands below need nothing else.
@@ -43,7 +44,7 @@ that need it; the `agent-signer` commands below need nothing else.
 If the config's keys are `software` keys (only a test build accepts them), the statements about the chip do not
 hold: such a key sits in the file and can be copied. Say so whenever you describe the key. You see it without
 opening the config: `account status` prints each key's kind (`agent key:`, `owner key:`, and `recovery key:`
-when there is one; a build from agent-keys `19d7150` or later), a command that signs prints `WARNING: using a
+when there is one; the release `0.1.0-pre.4` or later), a command that signs prints `WARNING: using a
 software Agent key — insecure, tests only`, or the kinds alone show it:
 `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`.
 
@@ -63,8 +64,11 @@ enforced, not what is written:
 "$AGENT_SIGNER" permission spent --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
 ```
 
-`permission spent` (a build from agent-keys `1be49b8` or later) says how much of each budget the current window
+`permission spent` (the release `0.1.0-pre.4` or later) says how much of each budget the current window
 has used and what is left (`spent N of M (P%); at most X more`): whether a payment fits before you send it.
+A `spent up to N` is not an error: where the tool cannot read an operation of the window (a `not read:` line
+names its transactions) or the window of a count carried at a rotation (a `carried:` line says why), N is the
+policy's own count, an upper bound on what this window spent.
 
 `permission show` prints each field as `ok` (chain and file agree) or `DIFF` (they do not: the chain's value
 is the one that counts), the calls allowed (`allow <target> <selector>`, where selector `0x00000000` is a plain
@@ -274,4 +278,4 @@ word.
 
 ---
 Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent`.
-Needs `agent-signer` built from agent-keys `8801538` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`; `permission spent` needs `1be49b8` or later.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, or `permission spent`.

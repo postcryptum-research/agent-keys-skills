@@ -32,15 +32,15 @@ If the account exists, always read the chain. A file that was edited after the i
 
 All five only read. Run nothing else from `agent-signer` in a review. Read-only `cast` is part of it (`call`,
 `code`, `balance`, `block`, `from-wei`, `sig`); `cast send` never is. The time for the report: `date -u`, or the
-chain's own, `cast block latest --field timestamp`. They need a build from agent-keys
-`master` at `88015388d36fa61cf9808550c439fdddddd5d5da` or later: the release `0.1.0-pre.3` refuses
+chain's own, `cast block latest --field timestamp`. They need the release
+`0.1.0-pre.4` or later: the release `0.1.0-pre.3` refuses
 `--installed` as an unknown argument (then run `permission show` without it, and say that the list of what the
 chain allows beyond the file could not be read). On a machine that cannot reach the
 agent's chip, the config needs `agentPublicKey` for these to work. For `cast`, take the RPC URL from the
 `.env` without printing the file: `RPC=$(sed -n -e 's/^BASE_SEPOLIA_RPC_URL=//p' -e 's/^RPC_URL=//p' "$AGENT_ENV_FILE" | head -1)`. Do not
 print the config or the `.env`: they can hold secrets. The keys' kinds, which the flags below need, without
-the keys: `account status` prints them (`agent key:`, `owner key:`, `recovery key:`; a build from agent-keys
-`19d7150` or later), and on an older build `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. To read the mandate from the file, take only the fields that cannot: `jq '{account, permissionId, deployments, ownerPublicKey, agentPublicKey, policy}' "$AGENT_CONFIG"`.
+the keys: `account status` prints them (`agent key:`, `owner key:`, `recovery key:`; the release
+`0.1.0-pre.4` or later), and on an older build `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. To read the mandate from the file, take only the fields that cannot: `jq '{account, permissionId, deployments, ownerPublicKey, agentPublicKey, policy}' "$AGENT_CONFIG"`.
 The key entries (`owner`, `agent`, `recovery`, `secondKey`) are left out on purpose: in a test setup they hold
 the keys themselves.
 
@@ -101,8 +101,11 @@ RPC that does not serve logs that far back is an error that names `--from-block`
 operations it prints a `caution:` line: an action the agent takes now and then (a monthly payment) may not be
 among them, so an `UNUSED` entry there is not proof that it is never needed. `permission spent` says how much
 of each budget the current window has used (`spent N of M (P%); at most X more`) and the same `bound:`. Both
-need a build from agent-keys `d8c52ee` or later, and the `bound:` lines `1be49b8` or later; an older build
+need the release `0.1.0-pre.4` or later, their `bound:` lines included; an older build
 refuses them as unknown commands: then say that what the agent used could not be read.
+A `spent up to N` is not an error: where the tool cannot read an operation of the window (a `not read:` line
+names its transactions) or the window of a count carried at a rotation (a `carried:` line says why), N is the
+policy's own count, an upper bound on what this window spent.
 
 ## Turning the fields into plain words
 
@@ -325,4 +328,4 @@ Never ask for a key, a PIN or a passphrase, and never print one. A review needs 
 
 ---
 Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission review` and `permission spent`.
-Needs `agent-signer` built from agent-keys `1be49b8` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, `permission review` or `permission spent`.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, `permission review` or `permission spent`.

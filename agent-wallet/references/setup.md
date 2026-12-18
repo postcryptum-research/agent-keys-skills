@@ -12,10 +12,9 @@ marked "the owner's step" below.
 
 Never install it by piping a download into a shell. Clone
 `https://github.com/postcryptum-research/agent-keys`, check out a commit you can name later, and build with
-the feature for this machine's chip. Needs Rust 1.94.1 or later. The release `v0.1.0-pre.3` (what
-`cargo install agent-signer --version 0.1.0-pre.3` gives) comes from before `permission show --check` and
-`--installed`, which these skills use: build from `master` at
-`88015388d36fa61cf9808550c439fdddddd5d5da` or later until a release carries them.
+the feature for this machine's chip. Needs Rust 1.94.1 or later. The release `v0.1.0-pre.4` or later has
+`permission show --check` and `--installed`, which these skills use: check out its tag, or install it with
+`cargo install agent-signer --version 0.1.0-pre.4 --features <backend>`.
 
 ```sh
 cd agent-keys/signer
