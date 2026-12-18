@@ -42,12 +42,16 @@ they are about to sign.
 "$AGENT_SIGNER" permission spent --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"   # each budget's share this window, and the most the mandate can still give
 ```
 
-With a build from agent-keys `1be49b8` or later, `permission spent` gives the numbers of what is at stake
+With the release `0.1.0-pre.4` or later, `permission spent` gives the numbers of what is at stake
 directly: `spent N of M; at most X more` for each budget, and a `bound:` line, the most the mandate can still
-give until `validUntil`. `permission review` (read-only too) lists what the agent did under the permission since
+give until `validUntil`.
+A `spent up to N` is not an error: where the tool cannot read an operation of the window (a `not read:` line
+names its transactions) or the window of a count carried at a rotation (a `carried:` line says why), N is the
+policy's own count, an upper bound on what this window spent.
+`permission review` (read-only too) lists what the agent did under the permission since
 its install, each entry with how often and when it was last used: a use after the loss is the thief's.
 
-`--installed` needs a build from agent-keys `master` at `88015388d36fa61cf9808550c439fdddddd5d5da` or later;
+`--installed` needs the release `0.1.0-pre.4` or later;
 with an older one, run `permission show` without it and say that what the chain allows beyond the file could
 not be listed.
 
@@ -78,7 +82,7 @@ Ask only what you cannot read:
 - which device, and was it **stolen** (someone else holds the chip) or **lost or broken** (nobody does);
 - what else was on it: a copy of the owner's key file or of the recovery file, or the key file of a gas
   wallet. Look at the config's key kinds first, without printing the keys: `account status` prints them
-  (`agent key:`, `owner key:`, `recovery key:`; a build from agent-keys `19d7150` or later), or `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. If `owner` or
+  (`agent key:`, `owner key:`, `recovery key:`; the release `0.1.0-pre.4` or later), or `jq '{owner: (.owner|keys), agent: (.agent|keys), recovery: ((.recovery // {})|keys)}' "$AGENT_CONFIG"`. If `owner` or
   `recovery` is a `software` key or a `keyfile`, ask whether that same file was on the stolen machine. A machine that also held the owner's key or the recovery file is not "the agent's machine": use the
   branch for that key as well, and that one first.
 
@@ -306,4 +310,4 @@ after three wrong tries.
 
 ---
 Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`.
-Needs `agent-signer` built from agent-keys `8801538` or later for `permission show --installed`, `1be49b8` or later for `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later for `permission show --installed`, `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`.

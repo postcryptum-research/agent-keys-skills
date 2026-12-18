@@ -192,4 +192,4 @@ key, a PIN or a passphrase, and never print one: the agent's key stays in the ch
 
 ---
 Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and the facilitator's note.
-Needs `agent-signer` built from agent-keys `8801538` or later: the token check after a payment (`booked:` after a reported success, `settled:`) came after the release `0.1.0-pre.3`; the facilitator's note needs `5f87e26` or later.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later: the token check after a payment (`booked:` after a reported success, `settled:`) and the facilitator's note came after the release `0.1.0-pre.3`.

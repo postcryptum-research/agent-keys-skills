@@ -1,5 +1,6 @@
 {
   "name": "agent-keys",
+  "version": "0.1.0-pre.4",
   "description": "Skills for an AI agent whose wallet key is held in the machine's chip and whose limits the chain enforces: act within the mandate, review it, pay for an API with x402, and handle a lost or stolen device.",
   "author": {
     "name": "PostCryptum Research"
