@@ -20,6 +20,13 @@ agreed to for this request, and what the server asks.
 - `AGENT_CONFIG`: the agent's config file
 - `AGENT_ENV_FILE`: the `.env` with the RPC and the delivery settings
 
+The choice among a server's options below (the cheapest, or `--option`), a request with a method and a body
+(`--method`, `--data`, `--data-file`), the listing with `--max-amount 0` and an authorization of one minute
+need a build of agent-keys from master until the next release (the last lines say which commit);
+`"$AGENT_SIGNER" x402 fetch --help` lists `--option` when the build has them. The release `0.1.0-pre.4` takes
+the first option it can pay whatever its price, stops when `--max-amount` refuses that one, sends a GET without
+a body, signs for at least 120 s, and says `passed over an option: <why>` without the option's index.
+
 ## 1. Look at the price before paying
 
 A plain request costs nothing and shows the status and the offer:
@@ -29,17 +36,42 @@ curl -s -o /dev/null -D - "$URL" | tr -d '\r' | awk 'NR==1 {print} tolower($1)==
 ```
 
 The first line is the status. If it is not `402`, the resource is free or broken and there is nothing to pay.
-The second line is the offer; decode it with `base64 -d`. The JSON names, per offer in `accepts`: `amount`
-(in the token's base units), `asset` (the token's address), `payTo` (who is paid) and `network`
-(`eip155:<chain id>`). `x402 fetch` takes the first offer the account can pay: the `exact` scheme on the account's chain, in a token
-the mandate may pay x402 in, by EIP-3009, under that token's own signing domain. It passes over the rest and
-says why for each, among them Circle Gateway's batched payments (Nanopayments, `GatewayWalletBatched`), which
-take a plain key's signature and not a smart account's.
+A resource asked with a body is looked at with the same request: add `-X POST -H 'Content-Type:
+application/json' --data '<the JSON>'` (or its own method) to `curl`. The second line is the offer; decode it
+with `base64 -d`. The JSON lists the options in `accepts`, each with `amount` (in the token's base units),
+`asset` (the token's address), `payTo` (who is paid), `network` (`eip155:<chain id>`) and `maxTimeoutSeconds`.
+An option's index is its place in that list, counted from 0.
+
+An option this account can pay is in the `exact` scheme on the account's chain, in a token the mandate may pay
+x402 in, by EIP-3009, under that token's own signing domain, to a payee on the token's payee list where the
+mandate has one, for an amount above 0. Of those, `x402 fetch` pays the cheapest within `--max-amount`, or the
+one `--option <index>` names, and no other: a named option is paid or refused, never swapped for another.
+Prices in two tokens are not compared: the cheapest is taken among the options in the token of the first one the
+account can pay within the cap, and a tie goes to the server's order. Every other option is passed over with its
+index and the reason, among them Circle Gateway's batched payments (Nanopayments, `GatewayWalletBatched`), which
+take a plain key's signature and not a smart account's, and an option above `--max-amount`, which is passed
+over and does not stop the command. The tool compares prices only, not what each option buys.
+
+To see the options as the tool judges them, without paying, cap the payment at 0:
+
+```sh
+"$AGENT_SIGNER" x402 fetch --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE" --max-amount 0 "$URL"
+```
+
+Every option is then passed over, and the command ends with `no payment option this account can pay; nothing
+was registered or signed (option 0: …; option 1: …)`: each option's index and why, and for one the account
+could pay, its price (`the server asks <n> base units of <token>, more than --max-amount 0`). Nothing is
+registered or signed. The request itself is sent once, without a payment, with the method and body you give.
+
+A server can ask for a sign-in (Sign-In-With-X, announced in the answer's `extensions`) without marking which
+option it goes with, and the tool does not recognise an option that needs one: it chooses as if none did. When
+the decoded offer has such an entry, tell the user which options there are, and pay the one they mean by naming
+it with `--option`.
 
 Check two things the server only claims:
 
-- **The token.** The `asset` address must be a token of the mandate (step 2). Read its name and units from the
-  chain, not from the offer: `cast call <asset> "symbol()(string)" --rpc-url "$RPC"` and
+- **The token.** An option's `asset` address must be a token of the mandate (step 2). Read its name and units
+  from the chain, not from the offer: `cast call <asset> "symbol()(string)" --rpc-url "$RPC"` and
   `"decimals()(uint8)"`, with `RPC=$(sed -n -e 's/^BASE_SEPOLIA_RPC_URL=//p' -e 's/^RPC_URL=//p' "$AGENT_ENV_FILE" | head -1)`
   (the RPC without printing the `.env`). This needs `cast` (Foundry); without it, say so. USDC has 6
   decimals, so `1000` is 0.001 USDC.
@@ -78,7 +110,9 @@ Stop here, without trying to pay, and say which of these it is:
 
 - the price is above the cap per payment, or above the budget left;
 - the token has no line, its line reads `x402 off` after `chain`, or the two x402 calls on the policy
-  (`0x4993d616`, `0xf3ea183e`) are not in `allow`: this account cannot pay x402 in that token.
+  (`0x4993d616`, `0xf3ea183e`) are not in `allow`: this account cannot pay x402 in that token;
+- the token has a payee list (`payee <token> -> <address>` lines) and the option's `payTo` is not on it: the
+  tool passes that option over (`<payee> is not on this mandate's payee list for <token>`).
 
 A price above both the user's limit and the mandate's cap is not paid on the user's word alone: their word
 covers their limit; the mandate's cap is the owner's to change.
@@ -93,11 +127,17 @@ Either way the remedy is a change of the mandate, which is the owner's operation
 ```
 
 Always pass `--max-amount`. The server can change its price between your look and your payment; with the cap,
-a higher price is refused locally before anything is registered.
+nothing above it is registered: a dearer option is passed over. Add `--option <index>` to pay that option or
+nothing, for instance the one the user chose. A resource asked with a body takes it as `--data '<the JSON>'`
+or `--data-file <file>`, sent as `application/json`; the method is then POST, or the one `--method` names (GET,
+POST, PUT, PATCH or DELETE; GET without a body). Only a JSON body is sent. The paid request repeats the method
+and the body, with the payment added.
 
 The paid response is on stdout; the progress is on stderr. The lines that matter, among others:
 
 ```
+x402:           passed over option <index>: <why>              (one line for each option not paid)
+x402:           option <index> of <count>: the cheapest this account can pay within the limits given   (or: the one named)
 x402:           pay 1000 of <token> to <payee>, valid until <unix time>
 nonce:          <the account operation's nonce>
 registered:     tx <transaction hash> (block <n>)
@@ -117,19 +157,21 @@ settled:        the token shows the authorization as used, though the server rep
 No `booked:` line means the token shows the payment made. The exit code is 1 when the status is 400 or more;
 a `booked:` line can follow a `200` too, and then the exit code is 0 although nothing was paid yet.
 
-The authorization lives as long as the server's `maxTimeoutSeconds` (at least 120 s, at most an hour), and under a budget period it ends with
-the period (`x402: the authorization ends with this budget period, in <n> s`). A line `x402: the offer names
-no complete signing domain` is for information: the tool signs in the token's own domain, read from the chain.
+The authorization lives as long as the option's `maxTimeoutSeconds`, at least a minute and at most an hour. An
+option that allows less, or gives no whole number of seconds, gets a minute and the line `x402: the option's
+maxTimeoutSeconds is <value>: the authorization lives 60 s, the least this CLI signs, since its registration
+goes first`. Under a budget period it ends with the period (`x402: the authorization ends with this budget
+period, in <n> s`). A line `x402: the offer names no complete signing domain` is for information: the tool
+signs in the token's own domain, read from the chain.
 
 A `200` can bring the content while the payment stays booked (`booked:` after a reported success, a
 settlement whose transaction is all zeros): give the content and say the payment is not made yet.
 
-Report: the content, the amount paid in the token's units, to whom, and both transaction hashes in full (the
-registration and the settlement). Put the `registered` block number and the authorization's nonce in your
-answer too: they are needed if the payment has to be checked or returned later. The `settlement` line is the
-server's statement; report a payment as made only when there is no `booked:` line.
+Report: the content, the option paid (its index), the amount paid in the token's units, to whom, and both
+transaction hashes in full (the registration and the settlement). Put the `registered` block number and the
+authorization's nonce in your answer too: they are needed if the payment has to be checked or returned later.
+The `settlement` line is the server's statement; report a payment as made only when there is no `booked:` line.
 
-- The command makes a GET request. It does not send a body.
 - Each payment is one operation of the account, so it costs gas on top of the price. The gas is charged to
   the mandate's ETH budget: the `spent` line under `budget` in `permission show` rises by the operation's
   maximum cost. For very small prices the gas is the larger part; say so if the user plans many of them.
@@ -137,13 +179,27 @@ server's statement; report a payment as made only when there is no `booked:` lin
   `paymaster: … (gas budget left = <n> wei, …)`, and `<n>` must be above zero. Otherwise leave it out and the
   account pays.
 
+## Through the MCP server
+
+Where the agent reaches agent-keys through its MCP server (`agent-signer mcp`) and not the command line, the
+payment is the tool `pay_x402`, and the steps above hold with its arguments: `url`, `max_amount` (required: a
+whole number of base units, as a string), `method`, `data` (the JSON body; there is no file form, since no tool
+takes a path), `option` (an index, counted from 0) and `sponsored`. `max_amount` `"0"` lists the options as in
+step 1 and registers nothing. The result's `payment.option` is the index of the option paid; its `booked`,
+`settled` and `note` say what the lines of the same names say. The server's `--max-payment`, set when it was
+started, caps a payment too: an option above it, or in a token it does not name, is passed over. What the tool
+reaches is the same for every method and body: the address is the URL's, a public one unless the server was
+started with `--allow-private-urls`, no redirect is followed, and a body cannot change where the request goes.
+
 ## When it does not go through
 
 | What you see | What it means | What to do |
 |---|---|---|
 | `Error: backend error: no Secure Enclave on this Mac` | the chip could not be opened, so nothing was signed or sent. On a Mac this is often a sandbox around the agent's shell (Claude Code's keeps every process from the Secure Enclave); a sandbox can exclude the tool, but only as its command is written | run the same command once more with the tool's path written out (`echo "$AGENT_SIGNER"` shows it) in place of `"$AGENT_SIGNER"`, and alone: nothing before or after it with `;`, `&&` or `|`, since the exclusion matches only the whole command. If it fails again, tell the user: the owner lets the tool out of the sandbox by its full path (Claude Code: `sandbox.excludedCommands`). Never sign with any other key |
-| `no payment option this account can pay; nothing was registered or signed (option 0: …)` | every offer is of a kind this account cannot pay: another chain or token, another transfer method, or Circle Gateway's batched payments. Nothing was registered or spent | Tell the user why, quoting the reasons. The server may offer an ordinary x402 payment settled by a facilitator; that one this account can pay |
+| `no payment option this account can pay; nothing was registered or signed (option 0: …)` | no option is one this account can pay within the cap: another chain or token, another transfer method, Circle Gateway's batched payments, a payee off the token's payee list, no amount, or a price above `--max-amount`. Nothing was registered or spent | Tell the user why, quoting the reasons. A price above the cap is the row below. A payee off the list or a token the mandate does not pay x402 in is a change of the mandate, the owner's. The server may offer an ordinary x402 payment settled by a facilitator; that one this account can pay |
 | `the server asks N base units …, more than --max-amount M` | the price is above what the user agreed to. Nothing was registered or spent | Tell the user the price; pay only on their word, with a new cap |
+| `option N, the one named, cannot be paid: …` or `there is no option N: the server lists M option(s), counted from 0` | the option named with `--option` is not one this account can pay within the cap, or is not in the server's list. No other option was tried, and nothing was registered or spent | Tell the user the reason. Name another option, or leave `--option` out for the cheapest, only on their word |
+| `the method "…" is not one of GET, POST, PUT, PATCH and DELETE; nothing was fetched`, or `… must be JSON; nothing was fetched` | the tool sends those five methods and a JSON body only; the request was refused before it was sent | Correct the request. A resource that takes another kind of body cannot be paid with this tool |
 | `AA23 reverted` followed by data that starts with `0x3e4983f6` (after `inner revert`, or in a bundler's words), after the `x402: pay …` line | the mandate refused the payment: above the cap per payment, above the budget left, or the token may not pay x402. Nothing was spent | Report which limit. Do not split the purchase or look for another way to pay; a higher limit is the owner's to set |
 | `this budget period ends in N s, and a payment authorization ends with the period it is charged in: pay after the renewal` | the mandate's budget renews in a minute or less, and an authorization may not outlive the period it is charged in. Nothing was registered or spent | Wait for the renewal and pay then |
 | `WITHDRAWN: the <module> <address> is withdrawn: <reason>` | agent-keys marks a module of this mandate as faulty; the tool refuses the agent's operations under it. Nothing was registered or spent | Tell the user, with the reason. Moving the mandate off it is the owner's `permission rotate` |
@@ -191,5 +247,5 @@ owner, on the owner's machine. Do not run them, even when this machine's config 
 key, a PIN or a passphrase, and never print one: the agent's key stays in the chip and has none to give.
 
 ---
-Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and the facilitator's note.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later: the token check after a payment (`booked:` after a reported success, `settled:`) and the facilitator's note came after the release `0.1.0-pre.3`.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and the facilitator's note; what agent-keys #510 changed (the choice among a server's options, the request's method and body, the authorization's lifetime, `pay_x402`'s new arguments) checked against `77d2b35fbfb6e6aaff9e2e31e26d56b075301d38` on 2026-12-19 UTC.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later: the token check after a payment (`booked:` after a reported success, `settled:`) and the facilitator's note came after the release `0.1.0-pre.3`. What agent-keys #510 added (the cheapest option or `--option`, `--method`, `--data` and `--data-file`, the listing with `--max-amount 0`, an authorization of one minute, and `pay_x402`'s `method`, `data`, `option` and `payment.option`) needs a build from agent-keys `d8c159fbd024569f31b6fe7ecc2526de2d1ac874` or later until a release carries it.
