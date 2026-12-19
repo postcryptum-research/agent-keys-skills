@@ -71,7 +71,9 @@ hardware.
 Since that run the texts differ only in what came with the release `0.1.0-pre.4` (tagged 2026-12-18 UTC), and
 these changes were not run again: the install and requirement lines name that release, the plugin carries its
 number as `version`, and the skills say how to read `spent up to` and the `not read:` and `carried:` lines of
-`permission spent`.
+`permission spent`. Since then pay-x402 also describes what agent-keys #510 added to `x402 fetch` and
+`pay_x402` (the choice among a server's options, `--option`, a method and a JSON body, an authorization of one
+minute), which needs a build from master until the next release; the skill was not run again with it.
 
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 
