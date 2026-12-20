@@ -66,6 +66,15 @@ them.
 chain's earlier state, which the error names with `--from-block`, or an install it cannot read), the list was
 not read: say that the chain may allow more than the file shows.
 
+Who a token may be paid to: a list prints a `payee <token> -> <address>` line for each address. A token without
+a list prints `payees <token> chain none / config none` where the agent can name no recipient of it (no
+transfer of it allowed, no x402 in it: paid to nobody, a venue may charge it), and `chain anyone` with an `OPEN`
+line under it where it can: installed open, anyone the agent picks may be paid. The `OPEN` line, also printed
+from the install with `--installed`, names the owner's two ways to close it; it is not a `DIFF`, and `--check`
+does not count it. The release `0.1.0-pre.4` prints `chain anyone` for both kinds and no `OPEN` line: there, a
+token is open only when `allow` lists its `transfer` (`0xa9059cbb`) or `transferFrom` (`0x23b872dd`), or its
+line reads `x402 on`.
+
 On a policy divided into parts (agent-keys #251; on the three test networks since 2026-11-28),
 `permission show` also prints `guardian`: the address the owner named to pause one part of this mandate (a
 venue's decoder, the Safe judge), or `none`. A guardian can stop the agent's use of a part and lift its own
@@ -93,8 +102,9 @@ already shown a `DIFF`: the other functions of an allowed token, ETH to the addr
 in the mandate. Delete the copy afterwards, and report it as a spot check, not as proof.
 
 `permission review` holds the mandate to what the agent did under it since its last install: each allow
-entry, token, payee and venue is `used` (how often, and when last) or `UNUSED`, and a token without a payee
-list is `OPEN`, with the addresses it went to. Each token line gives the most it moved in one operation and in
+entry, token, payee and venue is `used` (how often, and when last) or `UNUSED`, a token without a payee
+list is `OPEN`, with the addresses it went to, and one that nothing of the agent's can pay to anyone is `none`
+(a venue's token). Each token line gives the most it moved in one operation and in
 one window, against its cap and budget. Its `bound:` line is the most the mandate can still give until
 `validUntil`. It reads the operations from the chain's logs: on a public RPC that can take a minute, and an
 RPC that does not serve logs that far back is an error that names `--from-block`. Under thirty days of
@@ -120,7 +130,7 @@ network; say "unknown contract" if you cannot. ETH up to the cap per operation c
 | `budget`, `spent` | "N ETH in total, of which M is used". The budget also pays the gas of every operation the account pays for itself, so part of it goes to fees |
 | `validAfter`, `validUntil` | dates in UTC; how many days are left |
 | `tokens` entry | "at most N per operation and M in total of `<symbol>`", in the token's units (`cast call <token> "decimals()(uint8)"`; USDC has 6) |
-| `payees` | `"anyone"`: the agent chooses who is paid. A list: only those addresses |
+| `payees` | A list: "may go only to these addresses" (the recipient of a transfer, the spender of an approval, the seller of an x402 payment). `"none"`: "paid to nobody": no transfer of it and no x402 in it, and a venue may charge it within the limit. `"anyone"`, or no `payees` at all: open, the agent chooses who is paid. No new mandate says so (agent-keys #514): the CLI refuses to install it or rotate to it, and a mandate installed so keeps working until the owner rotates it |
 | `"x402": true` | the agent may also pay web APIs in this token, from the same budget. `permission show` says `x402 on` or `off` for the token, on chain and in the file; a difference is a `DIFF` |
 | `period` | "the budgets renew every N" (seconds; `86400` is a day, from 00:00 UTC). Each budget is then per period, and across a renewal up to twice a budget can go in a short time |
 | `venues` entry | a place where the agent may trade or call past the allow-list. Say it by its `kind`, below |
@@ -172,7 +182,8 @@ out and state it as one sentence with numbers:
   addresses that have a `0x00000000` entry, and it can go as gas: the budget pays the fees of the operations
   the account pays for itself, and fees go to whoever delivers the operation. So count the whole ETH budget
   left as able to leave, even when no ETH transfer is allowed.
-- Each token: its budget left, or the balance if smaller, to anyone or to the listed payees.
+- Each token: its budget left, or the balance if smaller, to the listed payees, to anyone where the token is
+  open, and only through a venue where it is paid to nobody.
 - Each venue: the same token budget, sold at the lowest price the mandate allows. A trade does not send the
   token away, it exchanges it at the worst listed price: say what would come back at that price, and that the
   difference to a fair price is the loss. For `rules`, read every `"any"` argument as the agent's choice. For
@@ -205,9 +216,13 @@ reader who is not a developer keep to the few that matter.
 
 - **ETH may go to an address the owner does not control.** A `0x00000000` entry is only as safe as its target.
   Ask whose address it is if the file does not say.
-- **A token with `"payees": "anyone"`.** The limit bounds the amount, and the agent picks the recipient. x402
-  needs this; a mandate that only pays known parties should list them. `permission review` prints who the token
-  went to (`OPEN payees …: it went to …`): those are the list to propose.
+- **A token open to any recipient** (an `OPEN` line in `permission show`; `"anyone"` or no `payees` in the
+  file). The limit bounds the amount, and the agent picks the recipient. No new mandate may say so; one
+  installed so keeps working until the owner rotates it. `permission review` prints who the token went to
+  (`OPEN payees …: it went to …`): those are the list to propose, or `"none"` where it went to nobody. A new
+  x402 seller is then added one at a time by the owner. In a file not installed yet, such a token is refused at
+  install, and so is `"none"` beside a `transfer` or `transferFrom` of the token or `"x402": true`: say that
+  the file cannot be installed as it is, and that the list is the owner's to write.
 - **Entries the agent never uses.** `permission review` marks them `UNUSED`. Each is a right anyone probing the
   agent can read on chain, and of no use to the owner. The narrower alternative is the mandate without them
   (below). Over less than thirty days of operations, say that a rare action may look unused.
@@ -220,8 +235,9 @@ reader who is not a developer keep to the few that matter.
   account) is usual.
 - **`approve` or `increaseAllowance` in `allow`.** On a policy instance from 2026-11-25 on, the agent may grant
   an allowance only inside an operation that withdraws it again (`op batch --allow`), so none stands after it;
-  within that operation the spender may pull up to the amount: any address when `payees` is `"anyone"`, only
-  the listed ones otherwise. On an older instance the agent can leave a standing right to pull the token. An
+  within that operation the spender may pull up to the amount: any address when the token has no list
+  (`"none"`, or open), only the listed ones otherwise. On an older instance the agent can leave a standing
+  right to pull the token. An
   approval is charged to the token's limits like a transfer. The spender can move what it pulls wherever it
   likes, so a spender is worth listing only if the owner would list everyone it pays. Allowances that already
   exist stay valid whatever the mandate says: read them (`cast call <token>
@@ -307,11 +323,15 @@ Changing a mandate is the owner's operation. Do not run `permission add`, `rotat
 `pause` or `allowance`, even when the config on this machine would let you. Prepare the change instead: an
 edited copy of the config with a new `permissionId`, the difference in plain words, and the command for the
 owner to run on their own machine, first with `--dry-run`. To narrow the mandate to what the agent uses,
-`permission review --out <new file>` writes that copy (add `--close-payees` to close an open payee list to the
-addresses paid). It writes only a new file, and only from a config that is the mandate on chain; it keeps the
-`permissionId`, caps, budgets and the window, so the owner installs it in place, with what was spent kept:
-`permission rotate --agent <new file> --old-id <the same id>`. Once the agent has registered an order at a
-venue it keeps every token, since it cannot read which token an order is charged to.
+`permission review --out <new file>` writes that copy. It writes only a new file, and only from a config that
+is the mandate on chain; it keeps the `permissionId`, caps, budgets and the window, so the owner installs it in
+place, with what was spent kept: `permission rotate --agent <new file> --old-id <the same id>`. Once the agent
+has registered an order at a venue it keeps every token, since it cannot read which token an order is charged
+to. A config with an open payee list needs `--close-payees` as well, which closes the list to the addresses
+paid, or to `"none"` where nobody was paid (taking the token's x402 off); without it `--out` refuses, since no
+rotation takes an open list. One more recipient or x402 seller on a token's list is the owner's `permission
+rotate --agent <config> --old-id <id> --add-payee <token> <address>`: it rotates in place, with what was spent
+carried over, and writes the widened config over the file it names.
 
 ```sh
 agent-signer permission rotate --agent new.json --env-file .env --old-id 0x<current id> --dry-run
@@ -322,10 +342,11 @@ from …`, or says why it starts from zero; `--no-carry` starts from zero on pur
 whole budget again. When the new file changes or drops a venue, the command needs `--old-config <the file the
 permission was installed from>` to take back the allowances the new mandate does not keep. A guardian of the
 old permission goes over to the new one. A phone app needs core 0.3.12 (app 0.4.11) or later to show and sign a
-mandate with a Seaport venue.
+mandate with a Seaport venue; from core 0.3.19 (app 0.4.17) it refuses a token without a payee list beside a
+transfer of it or x402 in it, and shows a token paid to nobody as "none — paid to nobody".
 
 Never ask for a key, a PIN or a passphrase, and never print one. A review needs none.
 
 ---
-Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission review` and `permission spent`.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, `permission review` or `permission spent`.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission review` and `permission spent`; what agent-keys #529 changed (who a token may be paid to: a list or `"none"`, the refusal of `"anyone"`, the `OPEN` line, `--close-payees` to `"none"`, `--add-payee`) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, `permission review` or `permission spent`. What agent-keys #529 changed needs a build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later until a release carries it: the release `0.1.0-pre.4` still installs `"anyone"`, knows no `"none"` (a venue's token is written `"anyone"` there), prints no `OPEN` line and has no `--add-payee`.
