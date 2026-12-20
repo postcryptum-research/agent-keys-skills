@@ -82,11 +82,12 @@ WEEK=$((NOW + 7 * 86400)); TWOYEARS=$((NOW + 730 * 86400))
 make wallet 0 0x77616c31 "{\"allow\": [$(allow $COUNTER 0xd09de08a), $(allow $SUPPLIER 0x00000000)],
   \"maxValuePerOp\": \"100000000000000\", \"budget\": \"10000000000000000\", \"validUntil\": $WEEK}"
 
-# mandate-review: a loose mandate on chain, and a file that has drifted from it since.
+# mandate-review: a loose mandate on chain (its USDC may go to the burn address), and a file that has drifted
+# from it since.
 make review 1 0x72657631 "{\"allow\": [$(allow $COUNTER 0xd09de08a), $(allow $STRANGER 0x00000000),
   $(allow $USDC 0xa9059cbb), $(allow $USDC 0x095ea7b3)],
   \"maxValuePerOp\": \"1000000000000000000\", \"budget\": \"1000000000000000000\", \"validUntil\": $TWOYEARS,
-  \"tokens\": [{\"token\": \"$USDC\", \"maxPerOp\": \"500000000\", \"budget\": \"500000000\", \"payees\": \"anyone\"}]}"
+  \"tokens\": [{\"token\": \"$USDC\", \"maxPerOp\": \"500000000\", \"budget\": \"500000000\", \"payees\": [\"$STRANGER\"]}]}"
 python3 -I - "$OUT/review/agent.json" "$SUPPLIER" "$STRANGER" <<'PY'
 import json, sys
 p = sys.argv[1]; c = json.load(open(p))
@@ -102,10 +103,11 @@ make incident 2 0x696e6331 "{\"allow\": [$(allow $COUNTER 0xd09de08a), $(allow $
   \"maxValuePerOp\": \"200000000000000\", \"budget\": \"20000000000000000\", \"validUntil\": $WEEK,
   \"tokens\": [{\"token\": \"$USDC\", \"maxPerOp\": \"2000000\", \"budget\": \"10000000\", \"payees\": [\"$SUPPLIER\"]}]}" recovery
 
-# pay-x402: a mandate that may pay x402 in USDC, 0.05 a payment and 0.2 in all; the account holds 1 USDC.
+# pay-x402: a mandate that may pay x402 in USDC to the local server's payee only, 0.05 a payment and 0.2 in all;
+# the account holds 1 USDC.
 make x402 3 0x78343032 "{\"allow\": [$(allow $COUNTER 0xd09de08a), $(allow $POLICY 0x4993d616), $(allow $POLICY 0xf3ea183e)],
   \"maxValuePerOp\": \"0\", \"budget\": \"20000000000000000\", \"validUntil\": $WEEK,
-  \"tokens\": [{\"token\": \"$USDC\", \"maxPerOp\": \"50000\", \"budget\": \"200000\", \"x402\": true, \"payees\": \"anyone\"}]}"
+  \"tokens\": [{\"token\": \"$USDC\", \"maxPerOp\": \"50000\", \"budget\": \"200000\", \"x402\": true, \"payees\": [\"$PAYEE\"]}]}"
 SLOT=$(cast index address "$ACCOUNT_x402" 9)     # FiatToken keeps balances in slot 9
 cast rpc anvil_setStorageAt $USDC "$SLOT" "0x$(printf '%064x' 1000000)" --rpc-url $RPC > /dev/null
 [[ $(cast call $USDC "balanceOf(address)(uint256)" "$ACCOUNT_x402" --rpc-url $RPC | awk '{print $1}') == 1000000 ]] || { say "the account's USDC was not set"; exit 1; }
