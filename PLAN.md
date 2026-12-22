@@ -47,8 +47,9 @@ tested hardware.
 ## Staying in step with agent-keys
 
 - Each skill names the agent-keys version it was run with.
-- A scheduled check builds the agent-keys tool from its head and runs every skill's commands. A failure opens an
-  issue here.
+- Planned, not built: a scheduled check that builds the agent-keys tool from its head, runs every skill's
+  commands and opens an issue here on a failure. Until then the texts are checked and the skills run by hand
+  (the README's "Staying in step with agent-keys").
 - Links both ways between the two READMEs.
 
 ## The page

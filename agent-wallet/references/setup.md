@@ -1,8 +1,9 @@
 # First-time setup: an agent account with a hardware-held key
 
-Read this when there is no account yet. Testnet only today: Base Sepolia (84532), Sepolia (11155111) and Arc
-testnet (5042002), no real funds. The examples use Base Sepolia; for another chain, point `deployments` at its
-file.
+Read this when there is no account yet. Testnet only today: Base Sepolia (84532), Sepolia (11155111), Arc
+testnet (5042002), BNB Smart Chain testnet (97) and Arbitrum Sepolia (421614), no real funds. The examples use
+Base Sepolia; for another chain, point `deployments` at its file. The files of the last two are not in the
+release `0.1.0-pre.4`: those networks need a build from master until the next release.
 
 What you do here: build the tool, create the **agent's** key in this machine's chip, write the config, derive
 the address. What you hand over: every step that needs the **owner's** key or the owner's judgment. They are

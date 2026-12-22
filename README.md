@@ -3,7 +3,8 @@
 Skills that let an AI agent use [agent-keys](https://github.com/postcryptum-research/agent-keys), hardware-held
 keys and on-chain spending limits for AI agents, through its `agent-signer` command-line tool.
 
-Testnet only, as agent-keys itself (Base Sepolia, Sepolia and Arc testnet), no real funds.
+Testnet only, as agent-keys itself (Base Sepolia, Sepolia, Arc testnet, BNB Smart Chain testnet and Arbitrum
+Sepolia), no real funds.
 
 ## The skills
 
@@ -103,12 +104,14 @@ test/local-chain.sh stop  <out dir>
 ## Staying in step with agent-keys
 
 Each skill names, in its last lines, the agent-keys commit it was checked against and the build it needs.
-When the tool changes, the skills are run again before those lines move. A build names its commit itself:
+When the tool changes, the texts that speak of the change are edited and checked against its sources, and those
+lines name the change and the commit. The skills are not run again for every such edit:
+[Run on](#run-on) says when they last were and what has changed since. A build names its commit itself:
 `agent-signer --version` prints `agent-signer 0.1.0-pre.4 (commit <40 hex digits>)` for the release from
 crates.io and `agent-signer 0.1.0 (commit <40 hex digits>)` for a build from source; one that adds `, with
 uncommitted changes` or says `commit not recorded` cannot be matched to a commit, and a run with it does not
-count. The texts were last checked against agent-keys `88015388d36fa61cf9808550c439fdddddd5d5da` on
-2026-12-12, with the edits the run of 2026-12-10 asked for (#6). Three of the four need what the release
+count. The texts as a whole were last checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on
+2026-12-16, the day of the last run. Three of the four need what the release
 `0.1.0-pre.3` lacks, `permission show --check` and `--installed`, and the token check after an x402 payment:
 the release `0.1.0-pre.4` or later has them.
 
