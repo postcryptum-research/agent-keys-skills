@@ -98,7 +98,9 @@ it (`DIFF … — on chain, NOT in the config`): count those entries in what is 
 budgets renew: across a renewal up to twice a budget can leave in a short time. From `owner status` take whether a recovery key
 is installed. Read what the account actually holds, since a budget is only worth what is there: the ETH
 balance from `account status`, each token with
-`cast call <token> "balanceOf(address)(uint256)" <account> --rpc-url <rpc>`.
+`cast call <token> "balanceOf(address)(uint256)" <account> --rpc-url <rpc>`. Where the mandate has a venue of kind
+`gateway`, the account may also hold USDC in Circle's Gateway wallet, which neither shows: `gateway balance`, with
+the same two flags as the reads above, prints it (`inTheWallet`; an empty list where the venue allows no deposits).
 
 Your answer leads with the command to run now. Right under it, what is at stake, in numbers: with the
 agent's machine it is the budget left and the token budgets left (or the balances, if smaller), to the
@@ -132,12 +134,18 @@ now, replace later.
    spender for the tokens the configs at hand name, and prints the spender and the tokens it looked at; an
    allowance of any other token is cleared later with the owner key (`approve(spender, 0)`). With a Seaport
    venue this matters most: a bid Seaport has validated is filled without asking the account until it ends,
-   and only taking the allowance back stops it.
+   and only taking the allowance back stops it. With a Gateway venue, a transfer Circle has already accepted
+   completes after the revocation, to a recipient the owner listed; the revocation stops the others. What the
+   account holds in Circle's wallet stays the account's: the owner brings it back afterwards, by a new mandate's
+   transfer or by the wallet's own withdrawal, which waits about seven days (agent-keys `docs/RESILIENCE.md`, §2.1).
    If there is a minute, first with `--dry-run`: it sends nothing and prints the account and the call the
    revocation makes. Do not let it delay a theft.
    It prints `revoked permission <id>: tx <transaction hash> (block <n>, <gas> gas)`. From that block the
    agent's key signs nothing the account accepts. Payments it already authorised through x402 and that have
    not settled die with it.
+   If it ends with `… went out and was not seen included: it may still be included`, the revocation is on its way
+   and its outcome is open: `permission show` settles it (step 2). While it still shows the mandate, the owner runs
+   the same command again (the `--nonce` the message names is not for `permission revoke`).
    The command is delivered like any operation: by the gas wallet or the bundler named in the `.env` on the
    owner's machine (`account status` there says which: `gas wallet: <address>`, or `none — operations go
    through the bundler`). If that would be a gas wallet whose key was also on the stolen machine, it may be
@@ -199,7 +207,8 @@ before the division of 2026-11-28): then the owner revokes or rotates as below. 
 line while it holds, on the current policy with who paused it; `--lift` lifts it. The guardian lifts only its own pause, never
 the owner's. A venue's pause also voids, while it holds, the orders the agent registered there before it: the
 venue cannot settle them. A Seaport bid that Seaport has already validated does not ask the account again, so
-a pause does not stop it: revoke. If the agent itself is in doubt, a pause is not enough: revoke.
+a pause does not stop it: revoke. Neither stops a Gateway transfer Circle has already accepted. If the agent
+itself is in doubt, a pause is not enough: revoke.
 
 ### A module of the mandate is withdrawn
 
@@ -315,5 +324,5 @@ after three wrong tries.
 - Name what is still open: a replacement agent key, a new recovery key, a mandate that expires on `<date>`.
 
 ---
-Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`; what agent-keys #529 changed (no install or rotation of a token open to any recipient) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later for `permission show --installed`, `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`. The refusal of `"anyone"` and the word `"none"` come with a build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later, until a release carries them; the release `0.1.0-pre.4` still installs `"anyone"` and knows no `"none"`.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`; what agent-keys #529 changed (no install or rotation of a token open to any recipient) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the `gateway` venue and the operation that went out and was not seen included (agent-keys #517, #518, #522) checked against the same commit on 2026-12-22 UTC.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later for `permission show --installed`, `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`. The refusal of `"anyone"` and the word `"none"` come with a build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later, until a release carries them; the release `0.1.0-pre.4` still installs `"anyone"` and knows no `"none"`. The `gateway` venue, `gateway balance` and the message `went out and was not seen included` need the same build; the release says `operation <hash> not included within 120s` instead.

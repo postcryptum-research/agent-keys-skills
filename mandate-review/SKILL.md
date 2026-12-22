@@ -30,7 +30,9 @@ If the account exists, always read the chain. A file that was edited after the i
 "$AGENT_SIGNER" permission spent  --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE"
 ```
 
-All five only read. Run nothing else from `agent-signer` in a review. Read-only `cast` is part of it (`call`,
+All five only read. Run nothing else from `agent-signer` in a review, but for one more read where the mandate has
+a venue of kind `gateway`: `gateway balance`, with the same two flags (what the account holds in Circle's
+wallet). Read-only `cast` is part of it (`call`,
 `code`, `balance`, `block`, `from-wei`, `sig`); `cast send` never is. The time for the report: `date -u`, or the
 chain's own, `cast block latest --field timestamp`. They need the release
 `0.1.0-pre.4` or later: the release `0.1.0-pre.3` refuses
@@ -85,7 +87,8 @@ paused it (`paused by the owner: the guardian cannot lift it`, `paused by the gu
 new calls through it are refused until it is lifted (the owner lifts any pause, the guardian only its own),
 and the rest of the mandate runs. A venue's pause also voids the orders the agent registered there before it,
 while it holds; a Seaport bid that Seaport has already validated is filled without asking the account again,
-so a pause does not reach it. Say both. An older policy prints neither line.
+and a Gateway transfer Circle has accepted completes, so a pause does not reach either. Say so. An older policy
+prints neither line.
 
 `permission show` also names the `policy module` the mandate was installed with, followed by `(an older
 AgentPolicy than deployments.agentPolicy)` when it is not the current one (a module printed without that mark
@@ -146,11 +149,13 @@ are in the file:
 | `uniswap` | "may swap `<sellToken>` for `<buyToken>` at once, never below that price" |
 | `rules` | "may call these functions at `<contract>`": for each function, each argument in order: `"account"` (must be this account), `{"is": v}` (must equal `v`), `{"atMost": v}`, `{"charged": token}` (an amount, counted against that token's limit), `"any"` (the agent picks it) |
 | `seaport` | "may bid at Seaport for one item of the collection `<buyToken>`, paying at most `perSell / minBuy` of `<sellToken>` for it (rounded down), each bid living at most `maxLife` seconds". The item comes to the account. Whoever holds an item of the collection may fill the bid, and where the bid names no item, that holder picks which. `agent-signer` builds no bid: other tooling registers one with the policy |
+| `gateway` | for each of its `routes`: "may move `<sourceToken>` from the account's balance in Circle's Gateway wallet to `<recipient>` on `<chain>`, with a fee to Circle of at most `<maxFee>` each time". The chain is `destinationDomain`: 0 Sepolia, 6 Base Sepolia, 26 Arc testnet. `"account"` is this account's own address there. No route is open to any recipient. `maxLife` is for how many seconds (3600 at most) the account confirms a transfer to Circle. `"deposits": true`: "may also move that token from the account into Circle's wallet", up to the owner's allowance and charged to no budget |
 
 What a venue sells or charges is counted against the same token limits as transfers, when it is registered,
 filled or not; the charge comes back only when the period turns (a mandate with venues always has a `period`).
 With a venue goes an allowance: the owner's install lets the venue's spender (CoW Swap's vault relayer,
-Seaport's conduit, the router itself for 1inch and Uniswap) pull the sold token, up to one budget, and the
+Seaport's conduit, the router itself for 1inch and Uniswap, Circle's wallet for a Gateway venue with deposits)
+pull the sold token, up to one budget, and the
 owner renews it with `permission allowance` when it is used up. Read it
 (`cast call <token> "allowance(address,address)(uint256)" <account> <spender>`). The venue takes tokens
 through this allowance and not through the mandate, so the allowance is what a fault at the venue could cost.
@@ -168,7 +173,8 @@ Selectors you will meet:
 | `0x8d80ff0a` | `multiSend`: a batch inside a Safe transaction; every leg must pass the mandate. Read by the same pinned judge on a divided policy |
 | `0x4993d616` | `x402Authorize` on the policy: register an x402 payment |
 | `0xf3ea183e` | `x402Reclaim` on the policy: return an expired, unused payment to the budget |
-| `0x27ddae76` | `orderRegister` on the policy: register an order, a swap or a call at one of the mandate's `venues` |
+| `0x27ddae76` | `orderRegister` on the policy: register an order, a swap, a call or a Gateway transfer at one of the mandate's `venues` |
+| `0x9fb01cc5` | `gatewayMint(bytes,bytes)` at Circle's Gateway minter: receive a Gateway transfer from another chain. Circle's signed attestation fixes the amount and the recipient, not the agent |
 
 ## The worst case
 
@@ -188,7 +194,10 @@ out and state it as one sentence with numbers:
   token away, it exchanges it at the worst listed price: say what would come back at that price, and that the
   difference to a fair price is the loss. For `rules`, read every `"any"` argument as the agent's choice. For
   `seaport`, the token budget can go on items at the highest price per item the mandate allows, and the holder
-  who fills a bid that names no item picks which: count the collection's cheapest item as what comes back.
+  who fills a bid that names no item picks which: count the collection's cheapest item as what comes back. For
+  `gateway`, the token budget left can go to the routes' recipients on the other chain, Circle's fees included;
+  with `deposits`, count beside it what the allowance lets into Circle's wallet: not lost, but out of reach for
+  about seven days if no transfer brings it back.
 - With a `period`: the budgets come back at each renewal, so the worst case is per period, every period, until
   the owner revokes. Say it as "N per day", and beside it the total that `validUntil` bounds: one budget in each
   window left, the current one included, less what this window spent. `permission spent` prints it (`bound: N
@@ -199,7 +208,7 @@ out and state it as one sentence with numbers:
 - What a revocation does not undo: an allowance that already stands in a token (granted under a policy
   instance from before 2026-11-25, or by the owner) stays valid after the permission is gone, until the owner
   sets it to zero. The venues' allowances are taken back by `permission revoke`, and for a Seaport bid
-  already validated that is the only thing that stops it.
+  already validated that is the only thing that stops it. Nothing stops a Gateway transfer Circle has accepted.
 - What a rotation does: on the current policy `permission rotate` carries what was spent over to the new
   permission, so a new mandate does not refill a budget within its period. A rotation off an instance of
   2026-11-28 or earlier, a change of `period`, or `--no-carry` starts every budget from zero: the whole budget
@@ -246,6 +255,17 @@ reader who is not a developer keep to the few that matter.
 - **A Seaport venue.** A bid Seaport has validated is filled without asking the account again, until its end:
   revoking the mandate does not stop it, taking the allowance back does (`permission revoke` does that). Say
   how long `maxLife` lets a bid live, and that the filler picks the item when the bid names none.
+- **A Gateway venue.** Four things to look at:
+  - each `recipient` that is an address: ask whose it is. For `"account"`, ask whether this account exists on that
+    chain with the owner's key as its root: the tool does not check it, and the money goes to that address;
+  - Circle asks the account once per transfer. A transfer it has accepted completes after a pause or a revocation;
+  - with `deposits`, the bound on what the agent may park in Circle's wallet is the allowance, not the budget. It
+    comes back only by a transfer along a route, or by the owner's own withdrawal, which waits about seven days, and
+    the wallet is a contract Circle can upgrade. Report `inTheWallet` of `gateway balance` with the account's
+    balances (its list is empty where deposits are not allowed);
+  - `maxFee`: each transfer is charged its amount and the fee cap it names. Circle took 0.01 USDC a transfer from
+    Base Sepolia and 0.0035 from Arc testnet on 2026-12-19: a cap far above that is wider than the job.
+  The mint on the other chain is a mandate of its own there, usually one entry, `0x9fb01cc5`: review it separately.
 - **A function on a contract that is not a token.** The mandate checks which function is called, not its
   arguments. If the function takes a recipient or an amount (a vault's `withdraw`, a router's swap), the agent
   chooses them. Say that the reach of such an entry depends on the contract and that you have not audited it.
@@ -342,11 +362,12 @@ from …`, or says why it starts from zero; `--no-carry` starts from zero on pur
 whole budget again. When the new file changes or drops a venue, the command needs `--old-config <the file the
 permission was installed from>` to take back the allowances the new mandate does not keep. A guardian of the
 old permission goes over to the new one. A phone app needs core 0.3.12 (app 0.4.11) or later to show and sign a
-mandate with a Seaport venue; from core 0.3.19 (app 0.4.17) it refuses a token without a payee list beside a
+mandate with a Seaport venue, and core 0.3.18 (app 0.4.16) one with a Gateway venue; from core 0.3.19
+(app 0.4.17) it refuses a token without a payee list beside a
 transfer of it or x402 in it, and shows a token paid to nobody as "none — paid to nobody".
 
 Never ask for a key, a PIN or a passphrase, and never print one. A review needs none.
 
 ---
-Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission review` and `permission spent`; what agent-keys #529 changed (who a token may be paid to: a list or `"none"`, the refusal of `"anyone"`, the `OPEN` line, `--close-payees` to `"none"`, `--add-payee`) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, `permission review` or `permission spent`. What agent-keys #529 changed needs a build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later until a release carries it: the release `0.1.0-pre.4` still installs `"anyone"`, knows no `"none"` (a venue's token is written `"anyone"` there), prints no `OPEN` line and has no `--add-payee`.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission review` and `permission spent`; what agent-keys #529 changed (who a token may be paid to: a list or `"none"`, the refusal of `"anyone"`, the `OPEN` line, `--close-payees` to `"none"`, `--add-payee`) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the `gateway` venue (agent-keys #518, #522, #524, #527) checked against the same commit on 2026-12-22 UTC.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, `permission review` or `permission spent`. What agent-keys #529 changed needs a build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later until a release carries it: the release `0.1.0-pre.4` still installs `"anyone"`, knows no `"none"` (a venue's token is written `"anyone"` there), prints no `OPEN` line and has no `--add-payee`. A config with a `gateway` venue needs the same build: the release `0.1.0-pre.4` refuses to read it.

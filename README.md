@@ -48,9 +48,10 @@ export AGENT_ENV_FILE=/path/to/.env
 ```
 
 Give the agent permission to run `agent-signer op send`, `op batch`, `order swap`, `order sell`, `order call`,
-`x402 fetch`, `x402 reclaim` and the read-only commands (`account status`, `permission show` with its
-`--check` and `--installed`, `permission review`, `permission spent`, `owner status`, `agent-signer
---version`) only. The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
+`order vouch`, `gateway deposit`, `gateway transfer`, `gateway mint`, `x402 fetch`, `x402 reclaim` and the
+read-only commands (`account status`, `permission show` with its `--check` and `--installed`, `permission
+review`, `permission spent`, `gateway balance`, `gateway status`, `owner status`, `agent-signer --version`) only.
+The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
 `op send --root`) stay with a person.
 
 With Claude Code's sandbox on, a key in the Apple Secure Enclave cannot be reached from inside it: the tool says
@@ -77,7 +78,11 @@ minute), which needs a build from master until the next release; the skill was n
 all four now describe what agent-keys #529 changed about who a token may be paid to (a list or `"none"`, no
 mandate open to any recipient, the owner's `permission rotate --add-payee` for a new x402 seller, the `OPEN`
 line of `permission show`), which also needs a build from master until the next release, and the trial
-ground's mandates name their payees; none of this was run again.
+ground's mandates name their payees; none of this was run again. Since then they also describe moving USDC to
+another chain through Circle's Gateway (agent-wallet's new page
+[`references/gateway.md`](agent-wallet/references/gateway.md), and what a review and an incident look at there),
+and what to do when an operation went out and was not seen included, with `order call --nonce`. Both need a build
+from master until the next release, and were checked against the sources; no skill was run again with them.
 
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 
