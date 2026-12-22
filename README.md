@@ -73,7 +73,11 @@ these changes were not run again: the install and requirement lines name that re
 number as `version`, and the skills say how to read `spent up to` and the `not read:` and `carried:` lines of
 `permission spent`. Since then pay-x402 also describes what agent-keys #510 added to `x402 fetch` and
 `pay_x402` (the choice among a server's options, `--option`, a method and a JSON body, an authorization of one
-minute), which needs a build from master until the next release; the skill was not run again with it.
+minute), which needs a build from master until the next release; the skill was not run again with it. And
+all four now describe what agent-keys #529 changed about who a token may be paid to (a list or `"none"`, no
+mandate open to any recipient, the owner's `permission rotate --add-payee` for a new x402 seller, the `OPEN`
+line of `permission show`), which also needs a build from master until the next release, and the trial
+ground's mandates name their payees; none of this was run again.
 
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 

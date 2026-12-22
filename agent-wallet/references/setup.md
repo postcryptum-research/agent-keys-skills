@@ -82,6 +82,14 @@ The agent-keys documentation lists the owner devices that have been tested (`doc
   exact contracts and functions, small caps, a window of days or weeks. The example allows one call,
   `increment()` on the project's demo counter, and no ETH transfers; `budget` still has to cover the gas of
   the operations the account pays for itself. Every field: `docs/AGENT_CONFIG.md` in agent-keys.
+- A token the agent may move gets an entry in `tokens` (limits in its base units), and every entry says who the
+  token may be paid to: `"payees": ["0x<address>", …]`, the only recipients, spenders and x402 sellers, or
+  `"payees": "none"`, paid to nobody, for a token only a venue charges (the CLI refuses `"none"` beside a
+  `transfer` or `transferFrom` of the token in `allow`, or beside `"x402": true`). `"anyone"` and an entry
+  without `payees` are refused by the account's first operation and by `permission add` (agent-keys #514; a
+  build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later, until a release carries it: the
+  release `0.1.0-pre.4` still takes `"anyone"` and knows no `"none"`). A seller met later is added by the owner,
+  with `permission rotate --add-payee`.
 - Unknown fields are refused, so a typing error in a field name does not pass silently.
 - `"ownerKeyOnly": true` (optional) creates the account from the owner's key alone: its address then follows
   from the owner's key, the salt and the deployed contracts only, whatever mandates it gets later, and the owner installs the first

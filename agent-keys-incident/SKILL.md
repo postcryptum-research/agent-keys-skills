@@ -170,6 +170,12 @@ it is run instead of the revoke, not after it: after a revoke it refuses before 
 permission "is not installed on this account (revoked, or never added)" and naming `permission add`, and step 4
 is the way (agent-keys #452).
 
+Every install and rotation here, step 4 and the branches below included, takes a config in which each token
+says who it may be paid to: a list of addresses, or `"none"` for a token only a venue charges. `permission add`
+and `permission rotate` refuse `"anyone"` and a token without `payees` before anything is signed (agent-keys
+#514), even where the old mandate was installed so; the list is the owner's to write. `permission revoke` and
+`permission pause` are never refused for it: a config that says neither does not delay the revoke.
+
 **In the post-quantum experiment** (a test build with `hybrid-experimental`; no release has it), the agent
 also has a second key. An ML-DSA-65 key in the Secure Enclave (`secondKey.secureEnclave`) never leaves the
 chip: removing the intruder is enough for it, as for the P-256 key. A hash-based seed sealed to the machine
@@ -309,5 +315,5 @@ after three wrong tries.
 - Name what is still open: a replacement agent key, a new recovery key, a mandate that expires on `<date>`.
 
 ---
-Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later for `permission show --installed`, `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`; what agent-keys #529 changed (no install or rotation of a token open to any recipient) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later for `permission show --installed`, `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`. The refusal of `"anyone"` and the word `"none"` come with a build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later, until a release carries them; the release `0.1.0-pre.4` still installs `"anyone"` and knows no `"none"`.
