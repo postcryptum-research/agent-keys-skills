@@ -75,15 +75,18 @@ these changes were not run again: the install and requirement lines name that re
 number as `version`, and the skills say how to read `spent up to` and the `not read:` and `carried:` lines of
 `permission spent`. Since then pay-x402 also describes what agent-keys #510 added to `x402 fetch` and
 `pay_x402` (the choice among a server's options, `--option`, a method and a JSON body, an authorization of one
-minute), which needs a build from master until the next release; the skill was not run again with it. And
+minute), which the release `0.1.0-pre.5` carries; the skill was not run again with it. And
 all four now describe what agent-keys #529 changed about who a token may be paid to (a list or `"none"`, no
 mandate open to any recipient, the owner's `permission rotate --add-payee` for a new x402 seller, the `OPEN`
-line of `permission show`), which also needs a build from master until the next release, and the trial
+line of `permission show`), which that release carries too, and the trial
 ground's mandates name their payees; none of this was run again. Since then they also describe moving USDC to
 another chain through Circle's Gateway (agent-wallet's new page
 [`references/gateway.md`](agent-wallet/references/gateway.md), and what a review and an incident look at there),
-and what to do when an operation went out and was not seen included, with `order call --nonce`. Both need a build
-from master until the next release, and were checked against the sources; no skill was run again with them.
+and what to do when an operation went out and was not seen included, with `order call --nonce`. Both are in that release,
+and were checked against the sources; no skill was run again with them.
+Since agent-keys `v0.1.0-pre.5` (tagged 2026-12-25 UTC and on crates.io the same day) the plugin carries that
+number as its `version`, and the install and requirement lines name that release where they named a build from
+master; those edits were not run again.
 
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 
@@ -107,7 +110,7 @@ Each skill names, in its last lines, the agent-keys commit it was checked agains
 When the tool changes, the texts that speak of the change are edited and checked against its sources, and those
 lines name the change and the commit. The skills are not run again for every such edit:
 [Run on](#run-on) says when they last were and what has changed since. A build names its commit itself:
-`agent-signer --version` prints `agent-signer 0.1.0-pre.4 (commit <40 hex digits>)` for the release from
+`agent-signer --version` prints `agent-signer 0.1.0-pre.5 (commit <40 hex digits>)` for the release from
 crates.io and `agent-signer 0.1.0 (commit <40 hex digits>)` for a build from source; one that adds `, with
 uncommitted changes` or says `commit not recorded` cannot be matched to a commit, and a run with it does not
 count. The texts as a whole were last checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on

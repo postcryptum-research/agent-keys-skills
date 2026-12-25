@@ -22,8 +22,8 @@ agreed to for this request, and what the server asks.
 
 The choice among a server's options below (the cheapest, or `--option`), a request with a method and a body
 (`--method`, `--data`, `--data-file`), the listing with `--max-amount 0`, an authorization of one minute, and
-a seller off the payee list named with the owner's command that adds it (step 2) need a build of agent-keys
-from master until the next release (the last lines say which commit); `"$AGENT_SIGNER" x402 fetch --help`
+a seller off the payee list named with the owner's command that adds it (step 2) need `agent-signer` from
+the release `0.1.0-pre.5` or later; `"$AGENT_SIGNER" x402 fetch --help`
 lists `--option` when the build has the first of them. The release `0.1.0-pre.4` takes the first option it can
 pay whatever its price, stops when `--max-amount` refuses that one, sends a GET without a body, signs for at
 least 120 s, says `passed over an option: <why>` without the option's index, says of a seller off the list
@@ -269,4 +269,4 @@ print one: the agent's key stays in the chip and has none to give.
 
 ---
 Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and the facilitator's note; what agent-keys #510 changed (the choice among a server's options, the request's method and body, the authorization's lifetime, `pay_x402`'s new arguments) checked against `77d2b35fbfb6e6aaff9e2e31e26d56b075301d38` on 2026-12-19 UTC; what agent-keys #529 changed (no token open to any seller, the seller off the list named with `permission rotate --add-payee`) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the registration that went out and was not seen included (agent-keys #517) checked against the same commit on 2026-12-22 UTC.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later: the token check after a payment (`booked:` after a reported success, `settled:`) and the facilitator's note came after the release `0.1.0-pre.3`. What agent-keys #510 added (the cheapest option or `--option`, `--method`, `--data` and `--data-file`, the listing with `--max-amount 0`, an authorization of one minute, and `pay_x402`'s `method`, `data`, `option` and `payment.option`) needs a build from agent-keys `d8c159fbd024569f31b6fe7ecc2526de2d1ac874` or later until a release carries it, and what agent-keys #529 added a build from `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later. The message `went out and was not seen included` comes with a build from `63bf96a932a27560b2e141e748a9c422363b24f1` or later; the release `0.1.0-pre.4` says `operation <hash> not included within 120s` instead.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later: the token check after a payment (`booked:` after a reported success, `settled:`) and the facilitator's note came after the release `0.1.0-pre.3`. What agent-keys #510 added (the cheapest option or `--option`, `--method`, `--data` and `--data-file`, the listing with `--max-amount 0`, an authorization of one minute, and `pay_x402`'s `method`, `data`, `option` and `payment.option`) and what agent-keys #529 added need the release `0.1.0-pre.5` or later. The message `went out and was not seen included` comes with that release too; the release `0.1.0-pre.4` says `operation <hash> not included within 120s` instead.

@@ -2,8 +2,8 @@
 
 Read this when there is no account yet. Testnet only today: Base Sepolia (84532), Sepolia (11155111), Arc
 testnet (5042002), BNB Smart Chain testnet (97) and Arbitrum Sepolia (421614), no real funds. The examples use
-Base Sepolia; for another chain, point `deployments` at its file. The files of the last two are not in the
-release `0.1.0-pre.4`: those networks need a build from master until the next release.
+Base Sepolia; for another chain, point `deployments` at its file. The files of the last two came with the
+release `0.1.0-pre.5`; the release `0.1.0-pre.4` has none for them.
 
 What you do here: build the tool, create the **agent's** key in this machine's chip, write the config, derive
 the address. What you hand over: every step that needs the **owner's** key or the owner's judgment. They are
@@ -13,9 +13,9 @@ marked "the owner's step" below.
 
 Never install it by piping a download into a shell. Clone
 `https://github.com/postcryptum-research/agent-keys`, check out a commit you can name later, and build with
-the feature for this machine's chip. Needs Rust 1.94.1 or later. The release `v0.1.0-pre.4` or later has
-`permission show --check` and `--installed`, which these skills use: check out its tag, or install it with
-`cargo install agent-signer --version 0.1.0-pre.4 --features <backend>`.
+the feature for this machine's chip. Needs Rust 1.94.1 or later. The release `v0.1.0-pre.5` or later has
+everything these skills describe (`v0.1.0-pre.4` lacks what the last lines of each skill name): check out
+its tag, or install it with `cargo install agent-signer --version 0.1.0-pre.5 --features <backend>`.
 
 ```sh
 cd agent-keys/signer
@@ -87,9 +87,8 @@ The agent-keys documentation lists the owner devices that have been tested (`doc
   token may be paid to: `"payees": ["0x<address>", …]`, the only recipients, spenders and x402 sellers, or
   `"payees": "none"`, paid to nobody, for a token only a venue charges (the CLI refuses `"none"` beside a
   `transfer` or `transferFrom` of the token in `allow`, or beside `"x402": true`). `"anyone"` and an entry
-  without `payees` are refused by the account's first operation and by `permission add` (agent-keys #514; a
-  build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later, until a release carries it: the
-  release `0.1.0-pre.4` still takes `"anyone"` and knows no `"none"`). A seller met later is added by the owner,
+  without `payees` are refused by the account's first operation and by `permission add` (agent-keys #514; the
+  release `0.1.0-pre.5` or later: the release `0.1.0-pre.4` still takes `"anyone"` and knows no `"none"`). A seller met later is added by the owner,
   with `permission rotate --add-payee`.
 - Unknown fields are refused, so a typing error in a field name does not pass silently.
 - `"ownerKeyOnly": true` (optional) creates the account from the owner's key alone: its address then follows

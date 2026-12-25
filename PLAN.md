@@ -5,7 +5,8 @@ ground (2026-11-22, 2026-12-10, 2026-12-12, 2026-12-16). On 2026-12-16 the texts
 `5f87e26b04b4b2edb98821e2a90abfd59b9389d9`, each skill was picked by its description in Claude Code, and
 agent-wallet ran with keys in the Apple Secure Enclave. The repository is public since 2026-12-16, and the
 one-line install was run from GitHub that day. Since agent-keys `v0.1.0-pre.4` (tagged 2026-12-18 UTC) the plugin
-carries the release's number as its `version` and the texts name that release; those edits were not run again.
+carries the release's number as its `version` and the texts name the release they need, `v0.1.0-pre.5` (tagged
+2026-12-25 UTC) since that day; those edits were not run again.
 
 ## What this repository is for
 
