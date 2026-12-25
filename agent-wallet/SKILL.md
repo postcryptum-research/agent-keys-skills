@@ -36,7 +36,7 @@ Read from the environment:
 Nothing sets these three for you: if they are not in the environment, ask the user where the binary, the
 config and the `.env` are. If there is no account yet, the first-time setup is in
 [references/setup.md](references/setup.md). `"$AGENT_SIGNER" --version` names the build
-(`agent-signer 0.1.0-pre.4 (commit <40 hex digits>)` for the release, `agent-signer 0.1.0 (commit <40 hex digits>)`
+(`agent-signer 0.1.0-pre.5 (commit <40 hex digits>)` for the release, `agent-signer 0.1.0 (commit <40 hex digits>)`
 for a build from source); quote it when you report what you ran.
 
 Reading the chain directly needs `cast` (Foundry). Where it is not installed, say so and leave out the reads
@@ -327,4 +327,4 @@ word.
 
 ---
 Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent`; what agent-keys #529 changed (who a token may be paid to: a list or `"none"`, the refusal of `"anyone"`, the `OPEN` line, `--add-payee`) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the operation that went out and was not seen included, `order call --nonce`, `order vouch` and the `gateway` venue (agent-keys #517, #518, #522, #524, #527) checked against the same commit on 2026-12-22 UTC.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, or `permission spent`. What agent-keys #529 changed needs a build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later until a release carries it: the release `0.1.0-pre.4` still installs `"anyone"`, knows no `"none"`, prints no `OPEN` line and has no `--add-payee`. The same build is needed for `order call --nonce`, `order vouch`, the `gateway` venue with its commands, and the message `went out and was not seen included`: the release `0.1.0-pre.4` has none of them.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, or `permission spent`. What agent-keys #529 changed needs the release `0.1.0-pre.5` or later: the release `0.1.0-pre.4` still installs `"anyone"`, knows no `"none"`, prints no `OPEN` line and has no `--add-payee`. The same release is needed for `order call --nonce`, `order vouch`, the `gateway` venue with its commands, and the message `went out and was not seen included`: the release `0.1.0-pre.4` has none of them.

@@ -165,4 +165,4 @@ with `cast calldata "withdraw(address)" <token>`.
 
 ---
 Text checked against agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-22 UTC; the skill was not run with it.
-Needs a build from agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` or later until a release carries it: the release `0.1.0-pre.4` refuses a config with a `gateway` venue and has no `gateway` commands and no `order vouch`.
+Needs `agent-signer` from the release `0.1.0-pre.5` or later: the release `0.1.0-pre.4` refuses a config with a `gateway` venue and has no `gateway` commands and no `order vouch`.
