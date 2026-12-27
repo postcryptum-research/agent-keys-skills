@@ -105,13 +105,13 @@ use `order vouch` only for other tooling the user names.
 Not yours to run, on either chain: installing or changing the two mandates, `permission allowance` (it renews the
 wallet's allowance when the deposits have used it up), a deposit where the mandate allows none, and the
 withdrawal from Circle's wallet. What the source's mandate needs in `policy`, beside the fields every mandate has
-(here Base Sepolia to Arc testnet; `target` is `agentPolicy` in the deployments file, and `0x<USDC here>` is
-`0x036CbD53842c5426634e7929541eC2318f3dCF7e`, Circle's USDC on Base Sepolia):
+(here Base Sepolia to Arc testnet; `0x<agentPolicy here>` is `agentPolicy` in the deployments file the config
+names, and `0x<USDC here>` is `0x036CbD53842c5426634e7929541eC2318f3dCF7e`, Circle's USDC on Base Sepolia):
 
 ```json
 {
   "allow": [
-    { "target": "0x1fCc37F0227046d939cccb04D7Fb89C1774603B4", "selector": "0x27ddae76" }
+    { "target": "0x<agentPolicy here>", "selector": "0x27ddae76" }
   ],
   "period": 86400,
   "tokens": [
