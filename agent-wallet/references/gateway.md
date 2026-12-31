@@ -2,7 +2,8 @@
 
 Read this when the mandate has a venue of kind `gateway`, or when the user wants the agent to move USDC between
 chains through Circle's Gateway. Test networks only: agent-keys has its decoder on Base Sepolia (Circle's
-domain 6) and Arc testnet (domain 26).
+domain 6), Arc testnet (domain 26), Sepolia (domain 0) and Arbitrum Sepolia (domain 3), and has run transfers
+between the first two.
 
 Gateway keeps a balance of the account's USDC in Circle's wallet contract on each chain
 (`0x0077777d7EBA4688BDeF3E311b846F25870A19B9`). To spend it on another chain, the agent registers one transfer
@@ -53,7 +54,7 @@ refuses is charged all the same.
 
 ```sh
 "$AGENT_SIGNER" gateway transfer --agent "$AGENT_CONFIG" --env-file "$AGENT_ENV_FILE" \
-  --to-domain <6 or 26> --amount <base units> --dry-run
+  --to-domain <the other chain's domain> --amount <base units> --dry-run
 ```
 
 - `--to`: the recipient. The account itself when left out; otherwise an address a route of the mandate names.
@@ -105,8 +106,9 @@ use `order vouch` only for other tooling the user names.
 Not yours to run, on either chain: installing or changing the two mandates, `permission allowance` (it renews the
 wallet's allowance when the deposits have used it up), a deposit where the mandate allows none, and the
 withdrawal from Circle's wallet. What the source's mandate needs in `policy`, beside the fields every mandate has
-(here Base Sepolia to Arc testnet; `0x<agentPolicy here>` is `agentPolicy` in the deployments file the config
-names, and `0x<USDC here>` is `0x036CbD53842c5426634e7929541eC2318f3dCF7e`, Circle's USDC on Base Sepolia):
+(here Base Sepolia to Arc testnet; `0x<agentPolicy here>` is `agentPolicy` and `0x<gatewayIntentDecoder
+here>` is `gatewayIntentDecoder` in the deployments file the config names, and `0x<USDC here>` is
+`0x036CbD53842c5426634e7929541eC2318f3dCF7e`, Circle's USDC on Base Sepolia):
 
 ```json
 {
@@ -120,7 +122,7 @@ names, and `0x<USDC here>` is `0x036CbD53842c5426634e7929541eC2318f3dCF7e`, Circ
   "venues": [
     {
       "kind": "gateway",
-      "decoder": "0x2404898Ca32b6c05EB3F0f33cA6a034F69661099",
+      "decoder": "0x<gatewayIntentDecoder here>",
       "maxLife": 3600,
       "deposits": true,
       "routes": [
@@ -164,5 +166,5 @@ with `cast calldata "withdraw(address)" <token>`.
 | `operation … went out and was not seen included` | see "When you do not know whether it went through" in the skill. None of these commands takes `--nonce` | After a **transfer**: nothing was sent to Circle, so no money moves, but a new run may charge the budget a second time. After a **mint**: run the same command again; it is refused if the first went in. After a **deposit**: `gateway balance` first |
 
 ---
-Text checked against agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-22 UTC; the skill was not run with it.
+Text checked against agent-keys `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-22 UTC; the networks that have the decoder, and the decoder named by its place in the deployments file, checked against `4f608cd8eeb52f84671d4c1648e93f3a981e44a5` on 2026-12-31 UTC; the skill was not run with it.
 Needs `agent-signer` from the release `0.1.0-pre.5` or later: the release `0.1.0-pre.4` refuses a config with a `gateway` venue and has no `gateway` commands and no `order vouch`.

@@ -6,7 +6,8 @@ ground (2026-11-22, 2026-12-10, 2026-12-12, 2026-12-16). On 2026-12-16 the texts
 agent-wallet ran with keys in the Apple Secure Enclave. The repository is public since 2026-12-16, and the
 one-line install was run from GitHub that day. Since agent-keys `v0.1.0-pre.4` (tagged 2026-12-18 UTC) the plugin
 carries the release's number as its `version` and the texts name the release they need, `v0.1.0-pre.5` (tagged
-2026-12-25 UTC) since that day; those edits were not run again.
+2026-12-25 UTC) since that day and `v0.1.0-pre.6` (tagged DATE_TODO UTC) since that one, with what that release
+adds described in all four; those edits were not run again.
 
 ## What this repository is for
 

@@ -101,6 +101,11 @@ balance from `account status`, each token with
 `cast call <token> "balanceOf(address)(uint256)" <account> --rpc-url <rpc>`. Where the mandate has a venue of kind
 `gateway`, the account may also hold USDC in Circle's Gateway wallet, which neither shows: `gateway balance`, with
 the same two flags as the reads above, prints it (`inTheWallet`; an empty list where the venue allows no deposits).
+Where it has one of kind `channels`, money may sit in payment channels with the listed sellers: `channel show`
+(read-only, the same two flags) lists each channel's `balance` and what the seller `claimed`; the difference is
+what nobody claimed. It goes by a state file beside the agent's config, which is gone with the agent's
+machine: `--from-block <a block before the channels were opened>` finds them on the chain. Where it has one of
+kind `jobs`, the price of a job already paid sits in the job escrow (`job show <number>`, read-only).
 
 Your answer leads with the command to run now. Right under it, what is at stake, in numbers: with the
 agent's machine it is the budget left and the token budgets left (or the balances, if smaller), to the
@@ -130,14 +135,30 @@ now, replace later.
    When the mandate has venues, the same operation takes back the allowances their spenders were given, and
    orders the agent registered stop being honoured by the account. Use the config the permission was installed
    from, or add `--old-config <that file>` when the config at hand no longer holds the venues' terms. If neither
-   is at hand, revoke anyway: the command never waits for it. It then zeroes the allowance to each venue's
-   spender for the tokens the configs at hand name, and prints the spender and the tokens it looked at; an
-   allowance of any other token is cleared later with the owner key (`approve(spender, 0)`). With a Seaport
+   is at hand, revoke anyway. It then looks for an allowance to each venue's spender in every token the
+   installed mandate limits, and prints the spender and the tokens it looked at.
+   **One case stops the command.** The venues and the paymasters of a mandate are listed in the transaction
+   that installed it and nowhere else on chain. Where the RPC does not show that transaction, the revocation
+   is refused: `the venues and the paymasters of permission <id> are listed in the transaction that installed
+   it and nowhere else on chain, and that could not be read (…). Nothing is sent: …`. In a theft the owner
+   runs it again with `--leave-unread-allowances`: the revocation goes at once, the allowances to the venues
+   and the paymasters that the configs at hand and the deployments file name are taken back, and an
+   `allowances:` line says that one to any other spender is left standing. That one is cleared afterwards with
+   the owner key (`approve(<spender>, 0)` on that token, by `op send --root`). Where the owner knows the block
+   of the transaction that installed the permission, `--from-block <that block, or an earlier one>` finds it
+   in the policy's logs and leaves nothing standing: use it when it costs no time. With a Seaport
    venue this matters most: a bid Seaport has validated is filled without asking the account until it ends,
    and only taking the allowance back stops it. With a Gateway venue, a transfer Circle has already accepted
    completes after the revocation, to a recipient the owner listed; the revocation stops the others. What the
    account holds in Circle's wallet stays the account's: the owner brings it back afterwards, by a new mandate's
    transfer or by the wallet's own withdrawal, which waits about seven days (agent-keys `docs/RESILIENCE.md`, §2.1).
+   With a `channels` venue, the revocation ends the agent's payment signatures: from that block the sellers can
+   claim nothing more, also for what they served and had not claimed yet. What is left in the channels stays
+   the account's, and the owner takes it back afterwards: `agent-signer channel withdraw --agent <the config
+   the permission was installed from> --env-file <.env> --as-owner`, once to ask and again after the channel's
+   delay, with `--from-block` where the state file is gone and `--channel <id>` where there are several. With a
+   `jobs` venue, a job already paid in is not stopped: its evaluator's word pays the provider, or the price
+   comes back to the account after the job's end.
    If there is a minute, first with `--dry-run`: it sends nothing and prints the account and the call the
    revocation makes. Do not let it delay a theft.
    It prints `revoked permission <id>: tx <transaction hash> (block <n>, <gas> gas)`. From that block the
@@ -176,7 +197,8 @@ own id as `--old-id` (a config with the new key and the same `permissionId`), th
 permission in place. Do not wait for a replacement to revoke. The rotation replaces an installed permission, so
 it is run instead of the revoke, not after it: after a revoke it refuses before anything is signed, saying the
 permission "is not installed on this account (revoked, or never added)" and naming `permission add`, and step 4
-is the way (agent-keys #452).
+is the way (agent-keys #452). Where the old permission's install cannot be read, the rotation is refused as
+the revoke is and takes the same two options.
 
 Every install and rotation here, step 4 and the branches below included, takes a config in which each token
 says who it may be paid to: a list of addresses, or `"none"` for a token only a venue charges. `permission add`
@@ -324,5 +346,5 @@ after three wrong tries.
 - Name what is still open: a replacement agent key, a new recovery key, a mandate that expires on `<date>`.
 
 ---
-Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`; what agent-keys #529 changed (no install or rotation of a token open to any recipient) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the `gateway` venue and the operation that went out and was not seen included (agent-keys #517, #518, #522) checked against the same commit on 2026-12-22 UTC.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later for `permission show --installed`, `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`. The refusal of `"anyone"` and the word `"none"` come with the release `0.1.0-pre.5` or later; the release `0.1.0-pre.4` still installs `"anyone"` and knows no `"none"`. The `gateway` venue, `gateway balance` and the message `went out and was not seen included` need the same release; `0.1.0-pre.4` says `operation <hash> not included within 120s` instead.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`; what agent-keys #529 changed (no install or rotation of a token open to any recipient) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the `gateway` venue and the operation that went out and was not seen included (agent-keys #517, #518, #522) checked against the same commit on 2026-12-22 UTC; what the release `0.1.0-pre.6` changes (a revocation refused where the install cannot be read, `--leave-unread-allowances`, the money in payment channels and in a job escrow) checked against `4f608cd8eeb52f84671d4c1648e93f3a981e44a5` on 2026-12-31 UTC; the skill was not run with it.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later for `permission show --installed`, `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`. The refusal of `"anyone"` and the word `"none"` come with the release `0.1.0-pre.5` or later; the release `0.1.0-pre.4` still installs `"anyone"` and knows no `"none"`. The `gateway` venue, `gateway balance` and the message `went out and was not seen included` need the same release; `0.1.0-pre.4` says `operation <hash> not included within 120s` instead. `--leave-unread-allowances`, `channel show`, `channel withdraw` and `job show` need the release `0.1.0-pre.6` or later; in the release `0.1.0-pre.5` the option is named `--leave-paymaster-allowances` and covers the paymasters alone, and a venue is looked for only under the decoders the configs at hand and the deployments file name.

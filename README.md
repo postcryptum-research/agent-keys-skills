@@ -11,9 +11,9 @@ Sepolia), no real funds.
 | Skill | The user says | What it does |
 |---|---|---|
 | [`agent-wallet`](agent-wallet/SKILL.md) | "send this from the agent's wallet", "give this agent a wallet it cannot lose" | acts on chain within the owner's mandate, at its venues too, reports a refusal instead of working around it; sets a first account up and hands the owner's steps to the owner |
-| [`mandate-review`](mandate-review/SKILL.md) | "what can this agent do with my money?" | reads a config and the chain and says it in plain words, with the worst case and the risky entries. Read-only |
+| [`mandate-review`](mandate-review/SKILL.md) | "what can this agent do with my money?" | reads a config and the chain and says it in plain words, with the worst case and the risky entries; reads another account's mandate from the chain alone. Read-only |
 | [`agent-keys-incident`](agent-keys-incident/SKILL.md) | "the laptop was stolen" | works out which key is affected and hands the owner the commands in the right order: revoke, pause, rotate, recover, replace the recovery key |
-| [`pay-x402`](pay-x402/SKILL.md) | "get this from the paid API" | pays an HTTP 402 resource through x402, inside the mandate and inside what the user agreed to |
+| [`pay-x402`](pay-x402/SKILL.md) | "get this from the paid API" | pays an HTTP 402 resource through x402, one payment a request or through a payment channel, inside the mandate and inside what the user agreed to; asks a price without paying and lists what was paid |
 
 ## The rules every skill keeps
 
@@ -49,11 +49,14 @@ export AGENT_ENV_FILE=/path/to/.env
 ```
 
 Give the agent permission to run `agent-signer op send`, `op batch`, `order swap`, `order sell`, `order call`,
-`order vouch`, `gateway deposit`, `gateway transfer`, `gateway mint`, `x402 fetch`, `x402 reclaim` and the
-read-only commands (`account status`, `permission show` with its `--check` and `--installed`, `permission
-review`, `permission spent`, `gateway balance`, `gateway status`, `owner status`, `agent-signer --version`) only.
+`order vouch`, `gateway deposit`, `gateway transfer`, `gateway mint`, `x402 fetch`, `x402 reclaim`, `channel
+pay`, `channel withdraw`, `job open`, `job fund`, `job refund`, `identity feedback` and the commands that sign
+nothing (`account status`, `permission show` with its `--check` and `--installed`, `permission review`,
+`permission spent`, `permission read`, `gateway balance`, `gateway status`, `x402 quote`, `x402 payments`,
+`channel show`, `job show`, `identity file`, `order app-data`, `owner status`, `agent-signer --version`) only.
 The owner's commands (`permission add`, `rotate`, `revoke`, `guardian`, `pause`, `allowance`, `owner …`,
-`op send --root`) stay with a person.
+`identity register`, `identity uri`, `identity wallet`, `channel withdraw --as-owner`, `op send --root`) stay
+with a person.
 
 With Claude Code's sandbox on, a key in the Apple Secure Enclave cannot be reached from inside it: the tool says
 `no Secure Enclave on this Mac`. Let the tool out of the sandbox by its full path, in the settings' `sandbox`
@@ -87,6 +90,17 @@ and were checked against the sources; no skill was run again with them.
 Since agent-keys `v0.1.0-pre.5` (tagged 2026-12-25 UTC and on crates.io the same day) the plugin carries that
 number as its `version`, and the install and requirement lines name that release where they named a build from
 master; those edits were not run again.
+Since agent-keys `v0.1.0-pre.6` (tagged DATE_TODO UTC) the plugin carries that number as its `version`, and the
+skills describe what that release adds. pay-x402: a price asked without paying (`x402 quote`), the list of
+payments (`x402 payments`), a payment's id, the seller's signed offer and receipt and the record that keeps
+them (`--record`), and payment channels (`channel pay`, `channel show`, `channel withdraw`). agent-wallet: jobs
+through an escrow (`job …`), another account's mandate read from the chain (`permission read`), the `identity`
+commands, a CoW Swap order's application data (`order app-data`) and the starter mandates. mandate-review: the
+`jobs` and `channels` venues, a mandate read without its file, and several payees in one rotation.
+agent-keys-incident: a revocation that is refused where the mandate's install cannot be read, with
+`--leave-unread-allowances`, and the money in payment channels. All of it was checked against agent-keys
+`4f608cd8eeb52f84671d4c1648e93f3a981e44a5` and the help texts of its build on 2026-12-31 UTC; no skill was run
+again with it.
 
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 
@@ -110,7 +124,7 @@ Each skill names, in its last lines, the agent-keys commit it was checked agains
 When the tool changes, the texts that speak of the change are edited and checked against its sources, and those
 lines name the change and the commit. The skills are not run again for every such edit:
 [Run on](#run-on) says when they last were and what has changed since. A build names its commit itself:
-`agent-signer --version` prints `agent-signer 0.1.0-pre.5 (commit <40 hex digits>)` for the release from
+`agent-signer --version` prints `agent-signer 0.1.0-pre.6 (commit <40 hex digits>)` for the release from
 crates.io and `agent-signer 0.1.0 (commit <40 hex digits>)` for a build from source; one that adds `, with
 uncommitted changes` or says `commit not recorded` cannot be matched to a commit, and a run with it does not
 count. The texts as a whole were last checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on
