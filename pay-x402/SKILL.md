@@ -342,10 +342,13 @@ A server that sells requests for a fraction of a cent may ask to be paid through
 request is then paid with a signature, a voucher, that costs no gas. `x402 quote` and `x402 fetch` say of such
 an option ``not the `exact` scheme but a payment channel (`batch-settlement`), which `channel pay` pays``.
 
-Agent-keys tested this on a local chain, against the code of the escrow that is on Base Sepolia. Its contracts
-for it are on Base Sepolia, Sepolia, Arbitrum Sepolia and Arc testnet (`x402ChannelDecoder` and
-`voucherValidator` in the deployments file), and no channel has been opened on a public network yet: say so
-when the user plans to rely on it.
+Agent-keys tested this on a local chain, against the code of the escrow that is on Base Sepolia, and ran one
+channel on Base Sepolia itself on 2026-12-31 UTC: a seller built from the x402 project's own library, one
+deposit, three requests, one claim and the withdrawal of the rest, with the x402 project's public test service
+between them (agent-keys' `docs/X402_CHANNELS.md`). Its contracts for it are on Base Sepolia, Sepolia, Arbitrum
+Sepolia and Arc testnet (`x402ChannelDecoder` and `voucherValidator` in the deployments file). On the other
+three no channel has been opened, and a second deposit, a claim while a withdrawal waits and a lost answer
+were tested on the local chain only: say so when the user plans to rely on it.
 
 **What the owner must have set, and you cannot.** The mandate needs a venue of kind `channels` that lists this
 seller among its `receivers`, a limit for the channels' token with no payee list (`"payees": "none"`), and
@@ -438,5 +441,5 @@ them, even when this machine's config would let you. Never ask for a key, a PIN 
 print one: the agent's key stays in the chip and has none to give.
 
 ---
-Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and the facilitator's note; what agent-keys #510 changed (the choice among a server's options, the request's method and body, the authorization's lifetime, `pay_x402`'s new arguments) checked against `77d2b35fbfb6e6aaff9e2e31e26d56b075301d38` on 2026-12-19 UTC; what agent-keys #529 changed (no token open to any seller, the seller off the list named with `permission rotate --add-payee`) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the registration that went out and was not seen included (agent-keys #517) checked against the same commit on 2026-12-22 UTC; what the release `0.1.0-pre.6` adds (the quote, the list of payments, the payment's id, the signed offer and receipt, the record, several sellers in one rotation, payment channels) checked against `4f608cd8eeb52f84671d4c1648e93f3a981e44a5` on 2026-12-31 UTC; the skill was not run with it.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and the facilitator's note; what agent-keys #510 changed (the choice among a server's options, the request's method and body, the authorization's lifetime, `pay_x402`'s new arguments) checked against `77d2b35fbfb6e6aaff9e2e31e26d56b075301d38` on 2026-12-19 UTC; what agent-keys #529 changed (no token open to any seller, the seller off the list named with `permission rotate --add-payee`) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the registration that went out and was not seen included (agent-keys #517) checked against the same commit on 2026-12-22 UTC; what the release `0.1.0-pre.6` adds (the quote, the list of payments, the payment's id, the signed offer and receipt, the record, several sellers in one rotation, payment channels) checked against `4f608cd8eeb52f84671d4c1648e93f3a981e44a5` on 2026-12-31 UTC, and the channel run of that day against agent-keys' record of it at `53ff7aaa45507824055d92f2eacaa899c77e1680`; the skill was not run with it.
 Needs `agent-signer` from the release `0.1.0-pre.4` or later: the token check after a payment (`booked:` after a reported success, `settled:`) and the facilitator's note came after the release `0.1.0-pre.3`. What agent-keys #510 added (the cheapest option or `--option`, `--method`, `--data` and `--data-file`, the listing with `--max-amount 0`, an authorization of one minute, and `pay_x402`'s `method`, `data`, `option` and `payment.option`) and what agent-keys #529 added need the release `0.1.0-pre.5` or later. The message `went out and was not seen included` comes with that release too; the release `0.1.0-pre.4` says `operation <hash> not included within 120s` instead. `x402 quote`, `x402 payments`, the lines `payment id:`, `signed offer:` and `receipt:`, `--record`, `--add-payees` and `--add-payee` given several times, and the `channel` commands need the release `0.1.0-pre.6` or later.
