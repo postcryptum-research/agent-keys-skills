@@ -468,7 +468,8 @@ mandate with a Seaport venue, and core 0.3.18 (app 0.4.16) one with a Gateway ve
 (app 0.4.17) it refuses a token without a payee list beside a
 transfer of it or x402 in it, and shows a token paid to nobody as "none — paid to nobody".
 From core 0.4.3 (app 0.4.27) it shows the document behind a CoW Swap venue's `appData`. A `jobs` or a
-`channels` venue is signed only by a build that knows the decoder's address and code.
+`channels` venue is signed only by a build that knows the decoder's address and code: for the decoders on the
+test networks, core 0.4.4 (app 0.4.28) or later.
 
 A rotation or a revocation takes back the allowances the old mandate's venues and paymasters hold, and reads
 who they are from the transaction that installed it. Where that cannot be read (an RPC that does not serve the

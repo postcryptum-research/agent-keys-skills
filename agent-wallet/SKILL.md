@@ -434,8 +434,8 @@ step instead:
    from app 0.4.17 (core 0.3.19) it shows a token paid
    to nobody as "none — paid to nobody".
    From app 0.4.27 (core 0.4.3) it shows the document behind a CoW Swap venue's `appData`. A `jobs` or a
-   `channels` venue is signed only by a build that knows its decoder's address and code: an earlier one
-   refuses.
+   `channels` venue is signed only by a build that knows its decoder's address and code, which for the
+   decoders on the test networks is app 0.4.28 (core 0.4.4) or later: an earlier one refuses.
    If the owner signs with a phone and the phone never answers, `scripts/phone-reach.sh` in the agent-keys
    repository checks, from the owner's machine, that the phone can reach it and says what to fix (Wi-Fi, a VPN,
    a locked phone, the firewall); `docs/PHONE_SESSION.md` there explains each case.
