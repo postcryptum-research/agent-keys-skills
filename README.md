@@ -98,10 +98,12 @@ through an escrow (`job …`), another account's mandate read from the chain (`p
 commands, a CoW Swap order's application data (`order app-data`) and the starter mandates. mandate-review: the
 `jobs` and `channels` venues, a mandate read without its file, and several payees in one rotation.
 agent-keys-incident: a revocation that is refused where the mandate's install cannot be read, with
-`--leave-unread-allowances`, and the money in payment channels. All of it was checked against agent-keys
+`--leave-unread-allowances`, the money in payment channels, and a recovery that runs from an earlier recovery
+validator. All of it was checked against agent-keys
 `4f608cd8eeb52f84671d4c1648e93f3a981e44a5` and the help texts of its build on 2026-12-31 UTC, and the channel
 run of that day, which two skills name, against agent-keys' record of it at
-`53ff7aaa45507824055d92f2eacaa899c77e1680`; no skill was run again with it.
+`53ff7aaa45507824055d92f2eacaa899c77e1680`, and the recovery from an earlier validator against
+`77da546d150f91179cd26afc43828c8170a6e691`; no skill was run again with it.
 
 Any other agent that reads the Agent Skills format and can run local commands should work; not run by us.
 

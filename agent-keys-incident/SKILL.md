@@ -69,9 +69,10 @@ cast call <p256Signer> "publicKeys(bytes32,address)(uint256,uint256)" <permissio
 The tool prints every key in full, `x` and `y` with a fingerprint, so a key it prints can be compared digit
 for digit with what a device shows (`key show`).
 
-`owner status` reads the current recovery validator only. An account set up before a redeploy may still hold
-a recovery key on an earlier one, where it may still be able to take root: for each
-`p256RecoveryValidatorV<n>` in the deployments file,
+An account set up before a redeploy may still hold its recovery key on an earlier recovery validator, where
+it can still take root. From the release `0.1.0-pre.6` `owner status` lists such a validator with its key,
+under `an earlier recovery validator`; an earlier build reads the current ones only. To read it yourself:
+for each `p256RecoveryValidatorV<n>` and `timelockedP256RecoveryValidatorV<n>` in the deployments file,
 `cast call <its address> "publicKeys(address)(uint256,uint256)" <account> --rpc-url <rpc>` answers with that
 key, or zeros if there is none.
 
@@ -292,12 +293,21 @@ its mandate meanwhile.
   (`--public-key x,y` instead of `--new-key`). Then `owner status` shows the new root key, and
   `permission show` shows the agent's mandate untouched.
   If the device was **stolen**, this is a race against its lock: start now.
-- **No recovery key is installed.** Check the earlier recovery validators first (above): a key there may
-  still take root, but this tool's `owner recover` uses the current validator only, so say so and report it to
-  the agent-keys project. Otherwise say it plainly: there is no move. Nobody can revoke or renew the agent or
-  move funds outside the mandate. The agent runs until `validUntil` and the account is frozen after that. If
-  the device may still turn up, a found device restores everything. What the agent itself is allowed to move
-  is the only way value can still leave: read the mandate for it.
+- **No recovery key is installed on a current validator.** Look at the earlier recovery validators first
+  (above): a key there can still take root. From the release `0.1.0-pre.6` the same `owner recover` runs from
+  the earlier validator and says so (`the key is on an earlier recovery validator, <address>, and the recovery
+  runs from there`), and the second command is unchanged. Where more than one earlier validator holds a key it
+  sends nothing and lists them, each with its key's fingerprint and whether it takes the account over at once
+  or after its delay: the owner says which with `--validator <address>`, by the fingerprint of the recovery
+  file (`key show --keyfile <file>`). Once the new owner key is root, it moves the recovery key: `owner
+  add-recovery`, then `owner remove-recovery --earlier <address>`. An earlier build looks at the current
+  validators alone and answers `no recovery key is installed on this account`: have the release `0.1.0-pre.6`
+  or later at hand for the recovery.
+- **No recovery key is anywhere** (`no recovery key of this account is on the current recovery validators or on
+  the earlier ones the deployments file names`). Say it plainly: there is no move. Nobody can revoke or renew
+  the agent or move funds outside the mandate. The agent runs until `validUntil` and the account is frozen
+  after that. If the device may still turn up, a found device restores everything. What the agent itself is
+  allowed to move is the only way value can still leave: read the mandate for it.
 
 ### Both the agent's machine and the owner's device were stolen
 
@@ -346,5 +356,5 @@ after three wrong tries.
 - Name what is still open: a replacement agent key, a new recovery key, a mandate that expires on `<date>`.
 
 ---
-Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`; what agent-keys #529 changed (no install or rotation of a token open to any recipient) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the `gateway` venue and the operation that went out and was not seen included (agent-keys #517, #518, #522) checked against the same commit on 2026-12-22 UTC; what the release `0.1.0-pre.6` changes (a revocation refused where the install cannot be read, `--leave-unread-allowances`, the money in payment channels and in a job escrow) checked against `4f608cd8eeb52f84671d4c1648e93f3a981e44a5` on 2026-12-31 UTC; the skill was not run with it.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later for `permission show --installed`, `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`. The refusal of `"anyone"` and the word `"none"` come with the release `0.1.0-pre.5` or later; the release `0.1.0-pre.4` still installs `"anyone"` and knows no `"none"`. The `gateway` venue, `gateway balance` and the message `went out and was not seen included` need the same release; `0.1.0-pre.4` says `operation <hash> not included within 120s` instead. `--leave-unread-allowances`, `channel show`, `channel withdraw` and `job show` need the release `0.1.0-pre.6` or later; in the release `0.1.0-pre.5` the option is named `--leave-paymaster-allowances` and covers the paymasters alone, and a venue is looked for only under the decoders the configs at hand and the deployments file name.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission spent` and `permission review`; what agent-keys #529 changed (no install or rotation of a token open to any recipient) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the `gateway` venue and the operation that went out and was not seen included (agent-keys #517, #518, #522) checked against the same commit on 2026-12-22 UTC; what the release `0.1.0-pre.6` changes (a revocation refused where the install cannot be read, `--leave-unread-allowances`, the money in payment channels and in a job escrow) checked against `4f608cd8eeb52f84671d4c1648e93f3a981e44a5` on 2026-12-31 UTC; a recovery from an earlier recovery validator (agent-keys #812) checked against `77da546d150f91179cd26afc43828c8170a6e691` on 2027-01-01 UTC; the skill was not run with it.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later for `permission show --installed`, `permission spent` and `permission review`; the rest works with the release `0.1.0-pre.3`. The refusal of `"anyone"` and the word `"none"` come with the release `0.1.0-pre.5` or later; the release `0.1.0-pre.4` still installs `"anyone"` and knows no `"none"`. The `gateway` venue, `gateway balance` and the message `went out and was not seen included` need the same release; `0.1.0-pre.4` says `operation <hash> not included within 120s` instead. `--leave-unread-allowances`, `channel show`, `channel withdraw` and `job show` need the release `0.1.0-pre.6` or later; in the release `0.1.0-pre.5` the option is named `--leave-paymaster-allowances` and covers the paymasters alone, and a venue is looked for only under the decoders the configs at hand and the deployments file name. A recovery from an earlier recovery validator, `owner recover --validator` and the earlier validators in `owner status` need the release `0.1.0-pre.6` or later; the release `0.1.0-pre.5` looks for the recovery key on the current validators alone.
