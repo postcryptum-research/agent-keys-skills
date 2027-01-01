@@ -13,9 +13,9 @@ marked "the owner's step" below.
 
 Never install it by piping a download into a shell. Clone
 `https://github.com/postcryptum-research/agent-keys`, check out a commit you can name later, and build with
-the feature for this machine's chip. Needs Rust 1.94.1 or later. The release `v0.1.0-pre.5` or later has
-everything these skills describe (`v0.1.0-pre.4` lacks what the last lines of each skill name): check out
-its tag, or install it with `cargo install agent-signer --version 0.1.0-pre.5 --features <backend>`.
+the feature for this machine's chip. Needs Rust 1.94.1 or later. The release `v0.1.0-pre.6` or later has
+everything these skills describe (`v0.1.0-pre.5` lacks what the last lines of each skill name): check out
+its tag, or install it with `cargo install agent-signer --version 0.1.0-pre.6 --features <backend>`.
 
 ```sh
 cd agent-keys/signer
@@ -67,7 +67,7 @@ The agent-keys documentation lists the owner devices that have been tested (`doc
   "salt": "0x0",
   "policy": {
     "allow": [
-      { "target": "0x29da894F3E456CAC92b3EC76710524E74411E99f", "selector": "0xd09de08a" }
+      { "target": "0x<demoCounter here>", "selector": "0xd09de08a" }
     ],
     "maxValuePerOp": "0",
     "budget": "3000000000000000",
@@ -81,7 +81,8 @@ The agent-keys documentation lists the owner devices that have been tested (`doc
 - `permissionId`: any four bytes, unique within the account.
 - `policy` is the first mandate. Write it from what the user says the agent is for, and start narrow: the
   exact contracts and functions, small caps, a window of days or weeks. The example allows one call,
-  `increment()` on the project's demo counter, and no ETH transfers; `budget` still has to cover the gas of
+  `increment()` on the project's demo counter (`0x<demoCounter here>` is `demoCounter` in the deployments file
+  the config names), and no ETH transfers; `budget` still has to cover the gas of
   the operations the account pays for itself. Every field: `docs/AGENT_CONFIG.md` in agent-keys.
 - A token the agent may move gets an entry in `tokens` (limits in its base units), and every entry says who the
   token may be paid to: `"payees": ["0x<address>", …]`, the only recipients, spenders and x402 sellers, or
@@ -90,6 +91,11 @@ The agent-keys documentation lists the owner devices that have been tested (`doc
   without `payees` are refused by the account's first operation and by `permission add` (agent-keys #514; the
   release `0.1.0-pre.5` or later: the release `0.1.0-pre.4` still takes `"anyone"` and knows no `"none"`). A seller met later is added by the owner,
   with `permission rotate --add-payee`.
+- A mandate for a common case need not be put together by hand once the account exists: agent-keys'
+  `examples/mandates/` has six starter configs (paying listed x402 sellers, with gas in the token or with
+  feedback; one token to one address; sell orders of one pair; calls only), each with placeholders the tool
+  refuses until they are filled. The owner installs one with `permission add` or `permission rotate` (the
+  release `0.1.0-pre.6` or later). The account's first mandate is still the one written here.
 - Unknown fields are refused, so a typing error in a field name does not pass silently.
 - `"ownerKeyOnly": true` (optional) creates the account from the owner's key alone: its address then follows
   from the owner's key, the salt and the deployed contracts only, whatever mandates it gets later, and the owner installs the first

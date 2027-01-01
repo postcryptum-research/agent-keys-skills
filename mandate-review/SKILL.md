@@ -1,6 +1,6 @@
 ---
 name: mandate-review
-description: Read the mandate of an agent-keys account (the on-chain limits an owner set for an AI agent's wallet) and say in plain words what the agent can do with the owner's money, what the worst case is, and which entries are risky. Use this skill whenever the user asks "what can this agent do", "what can it spend", "is this config safe", "review this mandate / policy / permission / allow-list", wants an `agent-signer` config file (a JSON with `policy`, `allow`, `budget`, `validUntil`, `tokens`, `venues`) explained or checked before the owner installs it, wants to know whether the file still matches what the chain enforces, asks which entries the agent never uses, how much of a budget is left in this period or over the mandate's life, how to narrow a mandate to what the agent does, or who the guardian is, what a pause, a withdrawn module or a rotation does to the limits. Read-only: it signs nothing and changes nothing.
+description: Read the mandate of an agent-keys account (the on-chain limits an owner set for an AI agent's wallet) and say in plain words what the agent can do with the owner's money, what the worst case is, and which entries are risky. Use this skill whenever the user asks "what can this agent do", "what can it spend", "is this config safe", "review this mandate / policy / permission / allow-list", wants an `agent-signer` config file (a JSON with `policy`, `allow`, `budget`, `validUntil`, `tokens`, `venues`) explained or checked before the owner installs it, wants to know whether the file still matches what the chain enforces, asks which entries the agent never uses, how much of a budget is left in this period or over the mandate's life, how to narrow a mandate to what the agent does, or who the guardian is, what a pause, a withdrawn module or a rotation does to the limits, or what another agent's account may do when only its address or its ERC-8004 agent id is known. Read-only: it signs nothing and changes nothing.
 ---
 
 # Mandate review
@@ -32,7 +32,9 @@ If the account exists, always read the chain. A file that was edited after the i
 
 All five only read. Run nothing else from `agent-signer` in a review, but for one more read where the mandate has
 a venue of kind `gateway`: `gateway balance`, with the same two flags (what the account holds in Circle's
-wallet). Read-only `cast` is part of it (`call`,
+wallet); where it has one of kind `channels`: `channel show` (what sits in payment channels); where it has one
+of kind `jobs` and the user names a job: `job show <number>`; and `permission read`, for a mandate whose file
+you do not have (below). Read-only `cast` is part of it (`call`,
 `code`, `balance`, `block`, `from-wei`, `sig`); `cast send` never is. The time for the report: `date -u`, or the
 chain's own, `cast block latest --field timestamp`. They need the release
 `0.1.0-pre.4` or later: the release `0.1.0-pre.3` refuses
@@ -120,6 +122,42 @@ A `spent up to N` is not an error: where the tool cannot read an operation of th
 names its transactions) or the window of a count carried at a rotation (a `carried:` line says why), N is the
 policy's own count, an upper bound on what this window spent.
 
+## A mandate without its file
+
+The file is with the owner and the agent. For anyone else's account (a seller's agent, an agent offered for
+hire, an account the user was only given the address of) the mandate is read from the chain, with no config
+and no key:
+
+```sh
+"$AGENT_SIGNER" permission read --account <address> --permission <0x and 8 hex digits> --env-file "$AGENT_ENV_FILE"
+"$AGENT_SIGNER" permission read --agent-id <n> --registry <the identity registry> --env-file "$AGENT_ENV_FILE"
+```
+
+The second form is for an agent registered in an ERC-8004 identity registry (a draft standard): the registry's
+wallet for the agent is the account, and the agent's registration file names the permission. Without
+`--registry` it is the registry this build knows on the chain. The command fetches nothing: where the agent's
+URI does not carry the file itself, the caller fetches it and gives it as `--registration <file>`. `--rpc
+<URL>` takes the place of `--env-file`; a URL that carries a key belongs in the `.env`.
+
+It reads the code before the mandate: the account must be a Kernel account of this build's deployments, and
+the policy, the signer and each venue's decoder are named by their place in the deployments, or as `UNKNOWN
+code`. Then every entry of the install is a line, `ok` where the chain confirms it now and `NOT` where it does
+not. Read the lines as in the tables below. What cannot be read this way:
+
+- **A venue's terms.** The chain holds their hash alone. The line names the decoder and the hash, and the
+  terms (tokens, prices, recipients) are with the account's owner. So is the document behind a CoW Swap
+  venue's `appData`.
+- **What was spent.** The read shows the limits, not what is left of them.
+- **Anything the owner does next.** The owner can change or end the permission at any time, and the owner's
+  key and any other permission of the account are not bound by it.
+
+A list `NOT ESTABLISHED (n):` closes the output where something is open, and the exit code says it: 0 when
+every line is `ok`, 2 when something is not established (the mandate is still printed), 1 for an error, with
+nothing printed. Put that list under "Not checked" in the report, word for word. A `NOT in force` line says
+the permission's record stands and the permission does not: ended by the owner, or past its window. `--json`
+prints one object; its `policy` is the mandate in the form of a config's `policy`. `--from-block <block>` is
+for an RPC that does not serve the chain's earlier state.
+
 ## Turning the fields into plain words
 
 | Field | Say it as |
@@ -145,11 +183,13 @@ are in the file:
 
 | `kind` | Say it as |
 |---|---|
-| `cowswap`, `1inch` | "may sign orders that sell `<sellToken>` for `<buyToken>`, never for less than `minBuy` per `perSell`, each living at most `maxLife` seconds". The order is filled later by others; what is bought comes to the account |
+| `cowswap`, `1inch` | "may sign orders that sell `<sellToken>` for `<buyToken>`, never for less than `minBuy` per `perSell`, each living at most `maxLife` seconds". The order is filled later by others; what is bought comes to the account. A `cowswap` venue also pins `appData`, the hash of a document that tells CoW's order book which application an order comes from, whether a partner fee is taken and for whom, and which calls are made around an order; all zeros is no document. With `appDataDocument` in the file, `permission show` says what the document holds in a line `order data` under the venue's: report the application and any fee with its recipient. With the hash alone, say that what the orders commit to was not shown |
 | `uniswap` | "may swap `<sellToken>` for `<buyToken>` at once, never below that price" |
 | `rules` | "may call these functions at `<contract>`": for each function, each argument in order: `"account"` (must be this account), `{"is": v}` (must equal `v`), `{"atMost": v}`, `{"charged": token}` (an amount, counted against that token's limit), `"any"` (the agent picks it) |
 | `seaport` | "may bid at Seaport for one item of the collection `<buyToken>`, paying at most `perSell / minBuy` of `<sellToken>` for it (rounded down), each bid living at most `maxLife` seconds". The item comes to the account. Whoever holds an item of the collection may fill the bid, and where the bid names no item, that holder picks which. `agent-signer` builds no bid: other tooling registers one with the policy |
-| `gateway` | for each of its `routes`: "may move `<sourceToken>` from the account's balance in Circle's Gateway wallet to `<recipient>` on `<chain>`, with a fee to Circle of at most `<maxFee>` each time". The chain is `destinationDomain`: 0 Sepolia, 6 Base Sepolia, 26 Arc testnet. `"account"` is this account's own address there. No route is open to any recipient. `maxLife` is for how many seconds (3600 at most) the account confirms a transfer to Circle. `"deposits": true`: "may also move that token from the account into Circle's wallet", up to the owner's allowance and charged to no budget |
+| `gateway` | for each of its `routes`: "may move `<sourceToken>` from the account's balance in Circle's Gateway wallet to `<recipient>` on `<chain>`, with a fee to Circle of at most `<maxFee>` each time". The chain is `destinationDomain`: 0 Sepolia, 3 Arbitrum Sepolia, 6 Base Sepolia, 26 Arc testnet. `"account"` is this account's own address there. No route is open to any recipient. `maxLife` is for how many seconds (3600 at most) the account confirms a transfer to Circle. `"deposits": true`: "may also move that token from the account into Circle's wallet", up to the owner's allowance and charged to no budget |
+| `jobs` | "may hire the `providers` listed through the job escrow (ERC-8183, a draft; on Arc testnet), with one of the `evaluators` listed deciding whether a job is paid, each job running at most `maxLife` seconds (more than 300)". One to sixteen of each. A job's price is charged to the escrow token's limits when the agent pays it in. A listed provider can be paid up to the token's whole budget, on a listed evaluator's word. What a job asks for is the agent's text, and nothing reads it |
+| `channels` | "may pay the `receivers` listed (one to sixteen sellers) request by request through x402 payment channels". A deposit into a channel is charged whole to the token's limits when the agent registers it; the requests after it are paid by signatures that charge nothing and are together worth no more than the deposits. `maxLife`: for how many seconds after its registration a deposit can still be taken in. `maxWithdrawDelay` (900 seconds to 30 days): the longest the account waits for money no seller claimed. It works only where the owner has installed the validator of vouchers on the account (`owner add-vouchers`, once) |
 
 What a venue sells or charges is counted against the same token limits as transfers, when it is registered,
 filled or not; the charge comes back only when the period turns (a mandate with venues always has a `period`).
@@ -159,6 +199,14 @@ pull the sold token, up to one budget, and the
 owner renews it with `permission allowance` when it is used up. Read it
 (`cast call <token> "allowance(address,address)(uint256)" <account> <spender>`). The venue takes tokens
 through this allowance and not through the mandate, so the allowance is what a fault at the venue could cost.
+
+A `jobs` and a `channels` venue differ in three ways. Their token has no payee list (`"payees": "none"`), so
+an agent that also pays by x402 in that token, which needs a list, has a second permission for it. They come
+with no allowance, and none should stand to the job escrow or to the channels' collector: where you know that
+address, read the allowance as above and flag one that is not zero. And part of a charge can come back: a job's, where the mandate lists `venueReclaim` (`0x9278fcc9`) on the policy
+and the agent takes an unanswered job's money back with `job refund`. A channel's deposit stays charged also
+when the tokens return. A file under which no job could be paid or no deposit made is refused at `permission
+add` and `rotate`, with the entry that is missing.
 
 Selectors you will meet:
 
@@ -173,7 +221,9 @@ Selectors you will meet:
 | `0x8d80ff0a` | `multiSend`: a batch inside a Safe transaction; every leg must pass the mandate. Read by the same pinned judge on a divided policy |
 | `0x4993d616` | `x402Authorize` on the policy: register an x402 payment |
 | `0xf3ea183e` | `x402Reclaim` on the policy: return an expired, unused payment to the budget |
-| `0x27ddae76` | `orderRegister` on the policy: register an order, a swap, a call or a Gateway transfer at one of the mandate's `venues` |
+| `0x27ddae76` | `orderRegister` on the policy: register an order, a swap, a call, a Gateway transfer, a job or a deposit into a payment channel at one of the mandate's `venues` |
+| `0x9278fcc9` | `venueReclaim` on the policy: take back what a job escrow returns for an unanswered job, and give that much of the job's charge back to the budget |
+| `0x3c036a7e` | `giveFeedback` at ERC-8004's reputation registry (`0x8004B663056A597Dffe9eCcC1965A193B7388713` on the test networks): say what a payment to another agent was worth. It moves no funds |
 | `0x9fb01cc5` | `gatewayMint(bytes,bytes)` at Circle's Gateway minter: receive a Gateway transfer from another chain. Circle's signed attestation fixes the amount and the recipient, not the agent |
 
 ## The worst case
@@ -197,7 +247,11 @@ out and state it as one sentence with numbers:
   who fills a bid that names no item picks which: count the collection's cheapest item as what comes back. For
   `gateway`, the token budget left can go to the routes' recipients on the other chain, Circle's fees included;
   with `deposits`, count beside it what the allowance lets into Circle's wallet: not lost, but out of reach for
-  about seven days if no transfer brings it back.
+  about seven days if no transfer brings it back. For `jobs`, the token budget left can go to the listed
+  providers on the listed evaluators' word: a provider and an evaluator who act together take it. For
+  `channels`, the token budget left can be paid into channels with the listed sellers, and a seller can claim
+  what the agent's signatures allow, up to what was paid in; what no seller claimed returns to the account
+  after the channel's delay, `maxWithdrawDelay` at most, and the budget's charge does not return with it.
 - With a `period`: the budgets come back at each renewal, so the worst case is per period, every period, until
   the owner revokes. Say it as "N per day", and beside it the total that `validUntil` bounds: one budget in each
   window left, the current one included, less what this window spent. `permission spent` prints it (`bound: N
@@ -209,6 +263,9 @@ out and state it as one sentence with numbers:
   instance from before 2026-11-25, or by the owner) stays valid after the permission is gone, until the owner
   sets it to zero. The venues' allowances are taken back by `permission revoke`, and for a Seaport bid
   already validated that is the only thing that stops it. Nothing stops a Gateway transfer Circle has accepted.
+  A job already paid in stays with the escrow until its evaluator's word or its end. A payment channel is the
+  other way round: once the mandate ends, is revoked or paused, or the agent's key is replaced, sellers can
+  claim nothing more, and the owner takes what is left out with `channel withdraw --as-owner`.
 - What a rotation does: on the current policy `permission rotate` carries what was spent over to the new
   permission, so a new mandate does not refill a budget within its period. A rotation off an instance of
   2026-11-28 or earlier, a change of `period`, or `--no-carry` starts every budget from zero: the whole budget
@@ -266,6 +323,29 @@ reader who is not a developer keep to the few that matter.
   - `maxFee`: each transfer is charged its amount and the fee cap it names. Circle took 0.01 USDC a transfer from
     Base Sepolia and 0.0035 from Arc testnet on 2026-12-19: a cap far above that is wider than the job.
   The mint on the other chain is a mandate of its own there, usually one entry, `0x9fb01cc5`: review it separately.
+- **A partner fee in a CoW Swap venue's document.** A share of each order's volume goes to the address the
+  document names. It comes out of what an order gets above its own lowest price, never out of that price. Ask
+  whose address it is. A document the file does not carry (the hash alone) is a flag of its own: nobody was
+  shown what the orders commit to.
+- **A jobs venue.** Ask who each provider and each evaluator is: the evaluators are whom the owner trusts to
+  judge, and a provider is paid on an evaluator's word alone. The money of a job sits in an escrow whose
+  administrator can replace its rules; a revoke or a pause stops the next job, not one already paid in.
+  Without `venueReclaim` in `allow` a refund brings back the tokens and not the budget. On chain, a job the
+  owner opened, or one opened under an earlier mandate with other lists, can still be paid until it ends: the
+  tool refuses it, other software with the agent's key would not.
+- **A channels venue.** Ask who each seller is: each can be paid up to the token's whole budget. A long
+  `maxWithdrawDelay` is how long unclaimed money can be out of reach, up to 30 days. Money paid in and taken
+  back is budget spent. Report what `channel show` lists (`balance` less `claimed` for each channel) with the account's balances.
+  Agent-keys has run one channel on a public test network (Base Sepolia, 2026-12-31 UTC: one seller, one
+  deposit, one claim, one withdrawal); the rest of what channels do was tested on a local chain only.
+- **`giveFeedback` in `allow`.** The entry allows the function, not what is said with it. The tool holds
+  itself to a settled payment; a key that was taken over could say anything about anyone in the account's
+  name until the gas budget ends. No funds are at stake.
+- **Another function of an ERC-8004 identity registry in `allow`** (`0x8004A818BFB912233c491871b3d84c89A494BD9e`
+  on the test networks). `setAgentURI` lets the agent rewrite what it says about itself, `setAgentWallet` and
+  `unsetAgentWallet` change where it is paid, and the token's `approve`, `setApprovalForAll`, `transferFrom`
+  and `safeTransferFrom` give its identity away. Only `setMetadata` is one an agent may need. Name the
+  function with `cast sig`.
 - **A function on a contract that is not a token.** The mandate checks which function is called, not its
   arguments. If the function takes a recipient or an amount (a vault's `withdraw`, a router's swap), the agent
   chooses them. Say that the reach of such an entry depends on the contract and that you have not audited it.
@@ -351,7 +431,29 @@ to. A config with an open payee list needs `--close-payees` as well, which close
 paid, or to `"none"` where nobody was paid (taking the token's x402 off); without it `--out` refuses, since no
 rotation takes an open list. One more recipient or x402 seller on a token's list is the owner's `permission
 rotate --agent <config> --old-id <id> --add-payee <token> <address>`: it rotates in place, with what was spent
-carried over, and writes the widened config over the file it names.
+carried over, and writes the widened config over the file it names. Several go into the one rotation:
+`--add-payee` once for each, or `--add-payees <file>` with a JSON list of `{"token": "0x<address>", "payee":
+"0x<address>", "name": "<a label>"}`. A name there is the file's word, printed beside the address and checked
+against nothing: review the addresses, not the names.
+
+Where the user wants a mandate for a common case and has none to edit, the agent-keys repository has six
+starter mandates (`examples/mandates/`), each a whole config with placeholders in angle brackets:
+
+| File | The agent may |
+|---|---|
+| `x402-sellers.json` | pay the listed x402 sellers in one token: so much a payment, a week and over the mandate's life |
+| `x402-sellers-gas-in-token.json` | the same, with its gas billed in that token by one paymaster |
+| `x402-sellers-feedback.json` | the same as the first, and `giveFeedback` at the reputation registry |
+| `capped-allowance.json` | send one token to one address |
+| `sell-one-pair.json` | place sell orders of one token for one other at CoW Swap, never under a lowest price |
+| `calls-only.json` | call the listed functions of one contract |
+
+In all six `maxValuePerOp` is `"0"`: the agent sends no native value. Every command refuses a file that still
+holds a placeholder and names the place (`one place of the config still holds a placeholder for a value:
+policy.validUntil is <VALID_UNTIL>. …`), so `permission show --agent <file>` says what is left to fill in and
+changes nothing. Review the filled file as any file not installed yet: the values are the owner's, and the
+shape being a starter's says nothing about them. Each goes on an account that exists, by `permission add` or
+`permission rotate`.
 
 ```sh
 agent-signer permission rotate --agent new.json --env-file .env --old-id 0x<current id> --dry-run
@@ -365,9 +467,19 @@ old permission goes over to the new one. A phone app needs core 0.3.12 (app 0.4.
 mandate with a Seaport venue, and core 0.3.18 (app 0.4.16) one with a Gateway venue; from core 0.3.19
 (app 0.4.17) it refuses a token without a payee list beside a
 transfer of it or x402 in it, and shows a token paid to nobody as "none — paid to nobody".
+From core 0.4.3 (app 0.4.27) it shows the document behind a CoW Swap venue's `appData`. A `jobs` or a
+`channels` venue is signed only by a build that knows the decoder's address and code: for the decoders on the
+test networks, core 0.4.4 (app 0.4.28) or later.
+
+A rotation or a revocation takes back the allowances the old mandate's venues and paymasters hold, and reads
+who they are from the transaction that installed it. Where that cannot be read (an RPC that does not serve the
+chain's earlier state) the command is refused and sends nothing; `--from-block <the block of that
+transaction, or an earlier one>` finds it. `--leave-unread-allowances` goes on without it and leaves an
+allowance to a spender the configs at hand do not name standing: say which allowances you read as zero and
+which spenders you could not know of.
 
 Never ask for a key, a PIN or a passphrase, and never print one. A review needs none.
 
 ---
-Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission review` and `permission spent`; what agent-keys #529 changed (who a token may be paid to: a list or `"none"`, the refusal of `"anyone"`, the `OPEN` line, `--close-payees` to `"none"`, `--add-payee`) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the `gateway` venue (agent-keys #518, #522, #524, #527) checked against the same commit on 2026-12-22 UTC.
-Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, `permission review` or `permission spent`. What agent-keys #529 changed needs the release `0.1.0-pre.5` or later: the release `0.1.0-pre.4` still installs `"anyone"`, knows no `"none"` (a venue's token is written `"anyone"` there), prints no `OPEN` line and has no `--add-payee`. A config with a `gateway` venue needs the same release: `0.1.0-pre.4` refuses to read it.
+Text checked against agent-keys `5f87e26b04b4b2edb98821e2a90abfd59b9389d9` on 2026-12-16, with the edits the run of 2026-12-12 asked for and `permission review` and `permission spent`; what agent-keys #529 changed (who a token may be paid to: a list or `"none"`, the refusal of `"anyone"`, the `OPEN` line, `--close-payees` to `"none"`, `--add-payee`) checked against `3344dd5b01384b6dccc8ca3f99355335b04d9552` on 2026-12-20 UTC; the `gateway` venue (agent-keys #518, #522, #524, #527) checked against the same commit on 2026-12-22 UTC; what the release `0.1.0-pre.6` adds (`permission read`, the `jobs` and `channels` venues, a CoW Swap venue's document, `venueReclaim`, `giveFeedback`, `--add-payees`, the starter mandates, `--leave-unread-allowances`) checked against `4f608cd8eeb52f84671d4c1648e93f3a981e44a5` on 2026-12-31 UTC, and the channel run of that day against agent-keys' record of it at `53ff7aaa45507824055d92f2eacaa899c77e1680`; the skill was not run with it.
+Needs `agent-signer` from the release `0.1.0-pre.4` or later: the release `0.1.0-pre.3` has no `permission show --check` or `--installed`, `permission review` or `permission spent`. What agent-keys #529 changed needs the release `0.1.0-pre.5` or later: the release `0.1.0-pre.4` still installs `"anyone"`, knows no `"none"` (a venue's token is written `"anyone"` there), prints no `OPEN` line and has no `--add-payee`. A config with a `gateway` venue needs the same release: `0.1.0-pre.4` refuses to read it. `permission read`, `channel show`, `job show`, a config with a `jobs` or a `channels` venue or with `appDataDocument`, `--add-payees` and `--leave-unread-allowances` need the release `0.1.0-pre.6` or later.
